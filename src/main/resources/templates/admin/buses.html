@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Buses - BusBooker Admin</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker <span class="badge badge-primary">Admin</span></a>
+            <nav class="nav-links" id="nav-links" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="admin-banner">
+            <div>
+                <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.8px;color:#f87171;font-weight:700;margin-bottom:0.25rem;">
+                    <i class="fa-solid fa-bus"></i> Fleet Inventory
+                </div>
+                <h1>Manage Fleet Buses</h1>
+                <p>Register coaches, configure seat capacity (12–60), and maintain onboard amenities.</p>
+            </div>
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;padding:0.45rem 0.9rem;" id="admin-identity-badge">
+                <i class="fa-solid fa-user-shield"></i> Administrator
+            </span>
+        </section>
+
+        <nav class="admin-tabs" aria-label="Admin Sections">
+            <a href="/admin-dashboard" class="admin-tab"><i class="fa-solid fa-chart-line"></i> Overview &amp; Reports</a>
+            <a href="/admin/buses" class="admin-tab active"><i class="fa-solid fa-bus"></i> Manage Buses</a>
+            <a href="/admin/routes" class="admin-tab"><i class="fa-solid fa-route"></i> Manage Routes</a>
+            <a href="/admin/schedules" class="admin-tab"><i class="fa-solid fa-calendar-days"></i> Manage Schedules</a>
+            <a href="/bus-search" class="admin-tab" style="margin-left:auto;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Public Search View</a>
+        </nav>
+
+        <form class="card" id="bus-form" style="margin-bottom:1.75rem;" onsubmit="handleSaveBus(event)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.15rem;flex-wrap:wrap;gap:0.75rem;">
+                <h2 style="font-size:1.15rem;font-weight:800;" id="bus-form-title">
+                    <i class="fa-solid fa-circle-plus" style="color:var(--primary);"></i> Register New Bus
+                </h2>
+                <button type="button" id="bus-cancel-edit-btn" onclick="resetBusForm()" class="btn btn-secondary btn-sm" style="display:none;">
+                    <i class="fa-solid fa-xmark"></i> Cancel Edit
+                </button>
+            </div>
+            <input type="hidden" id="edit-bus-id" name="busId">
+            <div class="admin-form-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="bus-number">Bus Registration Number</label>
+                    <input type="text" id="bus-number" name="busNumber" class="form-control" placeholder="KA-01-EXP-100" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="bus-operator">Operator Name</label>
+                    <input type="text" id="bus-operator" name="operatorName" class="form-control" placeholder="Royal Express Travels" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="bus-type">Coach Type</label>
+                    <select id="bus-type" name="busType" class="form-control">
+                        <option value="VOLVO_MULTI_AXLE">Volvo Multi-Axle</option>
+                        <option value="AC_SLEEPER">AC Sleeper</option>
+                        <option value="AC_SEATER">AC Seater</option>
+                        <option value="NON_AC_SLEEPER">Non-AC Sleeper</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="bus-seats">Total Seats (12–60)</label>
+                    <input type="number" id="bus-seats" name="totalSeats" min="12" max="60" value="40" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="bus-amenities">Amenities (comma-separated)</label>
+                    <input type="text" id="bus-amenities" name="amenities" class="form-control" placeholder="AC, Wi-Fi, USB Charging, Live GPS">
+                </div>
+            </div>
+            <button type="submit" id="bus-submit-btn" class="btn btn-primary" style="margin-top:0.5rem;">
+                <i class="fa-solid fa-plus"></i> Add Bus to Fleet
+            </button>
+        </form>
+
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.75rem;">
+                <h2 style="font-size:1.15rem;font-weight:800;">Active Fleet Directory (<span id="buses-count">0</span>)</h2>
+                <button type="button" onclick="loadAdminBuses()" class="btn btn-secondary btn-sm"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Bus Number</th><th>Operator</th><th>Type</th><th>Capacity</th><th>Amenities</th><th>Actions</th></tr></thead>
+                    <tbody id="admin-buses-body">
+                        <tr><td colspan="6"><div class="skeleton" style="height:32px;"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer"><p>&copy; 2026 BusBooker Fleet &amp; Operations Portal</p></footer>
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', loadAdminBuses);</script>
+</body>
+</html>

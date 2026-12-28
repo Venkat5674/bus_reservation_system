@@ -1,12 +1,8 @@
 package com.Venkatesh.bus_reservation.controller;
 
-import com.Venkatesh.bus_reservation.dto.ApiResponse;
-import com.Venkatesh.bus_reservation.dto.BusRequestDTO;
-import com.Venkatesh.bus_reservation.dto.BusResponseDTO;
-import com.Venkatesh.bus_reservation.dto.PageResponse;
-import com.Venkatesh.bus_reservation.entity.Bus;
-import com.Venkatesh.bus_reservation.exception.BadRequestException;
-import com.Venkatesh.bus_reservation.repository.BusRepository;
+import com.Venkatesh.bus_reservation.dto.*;
+import com.Venkatesh.bus_reservation.service.BusService;
+import com.Venkatesh.bus_reservation.service.ScheduleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,45 +19,25 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BusController {
 
-    private final BusRepository busRepository;
+    private final BusService busService;
+    private final ScheduleService scheduleService;
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<BusResponseDTO>> createBus(@RequestBody @Valid BusRequestDTO request) {
-        if (busRepository.existsByBusNumber(request.getBusNumber())) {
-            throw new BadRequestException("Bus number " + request.getBusNumber() + " already exists");
-        }
-
-        Bus bus = Bus.builder()
-                .busNumber(request.getBusNumber())
-                .source(request.getSource())
-                .destination(request.getDestination())
-                .departureTime(request.getDepartureTime())
-                .arrivalTime(request.getArrivalTime())
-                .totalSeats(request.getTotalSeats())
-                .availableSeats(request.getTotalSeats())
-                .price(request.getPrice())
-                .build();
-
-        Bus savedBus = busRepository.save(bus);
-
         return ResponseEntity.ok(ApiResponse.<BusResponseDTO>builder()
                 .success(true)
                 .message("Bus added successfully")
-                .data(mapToDTO(savedBus))
+                .data(busService.createBus(request))
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<BusResponseDTO>>> getAllBuses(Pageable pageable) {
-        Page<Bus> busPage = busRepository.findAll(pageable);
-        List<BusResponseDTO> content = busPage.getContent().stream()
-                .map(this::mapToDTO)
-                .toList();
-
+        Page<BusResponseDTO> busPage = busService.getAllBuses(pageable);
         PageResponse<BusResponseDTO> pageResponse = PageResponse.<BusResponseDTO>builder()
-                .content(content)
+                .content(busPage.getContent())
                 .pageNumber(busPage.getNumber())
                 .pageSize(busPage.getSize())
                 .totalElements(busPage.getTotalElements())
@@ -76,35 +52,50 @@ public class BusController {
                 .build());
     }
 
-    @GetMapping("/search")
-    public ResponseEntity<ApiResponse<List<BusResponseDTO>>> searchBus(
-            @RequestParam String source,
-            @RequestParam String destination) {
-
-        List<BusResponseDTO> buses = busRepository
-                .findBySourceAndDestination(source, destination)
-                .stream()
-                .map(this::mapToDTO)
-                .toList();
-
-        return ResponseEntity.ok(ApiResponse.<List<BusResponseDTO>>builder()
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<BusResponseDTO>> getBusById(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.<BusResponseDTO>builder()
                 .success(true)
-                .data(buses)
+                .data(busService.getBusById(id))
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
-    private BusResponseDTO mapToDTO(Bus bus) {
-        return BusResponseDTO.builder()
-                .id(bus.getId())
-                .busNumber(bus.getBusNumber())
-                .source(bus.getSource())
-                .destination(bus.getDestination())
-                .departureTime(bus.getDepartureTime())
-                .arrivalTime(bus.getArrivalTime())
-                .totalSeats(bus.getTotalSeats())
-                .availableSeats(bus.getAvailableSeats())
-                .price(bus.getPrice())
-                .build();
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<BusResponseDTO>> updateBus(
+            @PathVariable String id,
+            @RequestBody @Valid BusRequestDTO request) {
+        return ResponseEntity.ok(ApiResponse.<BusResponseDTO>builder()
+                .success(true)
+                .message("Bus updated successfully")
+                .data(busService.updateBus(id, request))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deleteBus(@PathVariable String id) {
+        busService.deleteBus(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Bus deleted successfully")
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    // Convenience backward-compatible endpoint delegating to schedule search
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<ScheduleResponseDTO>>> searchBus(
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String destination) {
+        Page<ScheduleResponseDTO> page = scheduleService.searchSchedules(
+                source, destination, null, null, "departureAsc", Pageable.unpaged());
+        return ResponseEntity.ok(ApiResponse.<List<ScheduleResponseDTO>>builder()
+                .success(true)
+                .data(page.getContent())
+                .timestamp(LocalDateTime.now())
+                .build());
     }
 }

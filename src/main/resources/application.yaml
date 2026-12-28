@@ -1,19 +1,22 @@
 server:
   port: ${PORT:8080}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  shutdown: graceful
+  error:
+    whitelabel:
+      enabled: false
 
 spring:
   application:
     name: bus-reservation
-  datasource:
-    url: ${DB_URL:jdbc:h2:file:./data/busdb;DB_CLOSE_DELAY=-1}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
-    driver-class-name: ${DB_DRIVER:org.h2.Driver}
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: false
-    open-in-view: false
+  config:
+    import: optional:file:.env[.properties]
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/busdb}}
+      auto-index-creation: true
+  thymeleaf:
+    cache: true
 
 management:
   endpoints:
@@ -23,13 +26,15 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+      probes:
+        enabled: true
 
 logging:
   level:
     root: INFO
     com.Venkatesh.bus_reservation: INFO
     org.springframework.web: INFO
-    org.hibernate.SQL: WARN
+    org.mongodb.driver: WARN
 
 app:
   jwt:
@@ -39,3 +44,12 @@ app:
     email: ${ADMIN_EMAIL:vpamudurti@gmail.com}
     password: ${ADMIN_PASSWORD:Venkatesh@123}
     name: ${ADMIN_NAME:Admin Venkatesh}
+  booking:
+    hold-minutes: ${HOLD_MINUTES:5}
+    tax-rate: ${TAX_RATE:0.05}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:*}
+  email:
+    provider: ${EMAIL_PROVIDER:log}
+    api-key: ${EMAIL_API_KEY:}
+    from: ${EMAIL_FROM:BusBooker <no-reply@busbooker.app>}

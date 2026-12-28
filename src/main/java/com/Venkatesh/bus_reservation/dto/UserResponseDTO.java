@@ -1,16 +1,21 @@
 package com.Venkatesh.bus_reservation.dto;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-@Getter
-@Setter
+import java.time.LocalDateTime;
+
+@Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
-@Builder
 public class UserResponseDTO {
-
-    private Long id;
+    private String id;
     private String name;
     private String email;
+    private String phone;
     private String role;
+    private LocalDateTime createdAt;
 }

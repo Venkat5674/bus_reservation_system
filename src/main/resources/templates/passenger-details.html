@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passenger Details - BusBooker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links"></nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="checkout-stepper">
+            <span class="step-chip done">1. Select Seats</span>
+            <span class="step-chip active">2. Passenger Details</span>
+            <span class="step-chip">3. Test Payment</span>
+            <span class="step-chip">4. Confirmation</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+            <h1 style="font-size: 1.65rem; font-weight: 800;">Traveller Information</h1>
+            <div class="timer-pill" id="timer-pill">
+                <i class="fa-solid fa-hourglass-half"></i> Seat Hold Expires In: <span id="hold-countdown">--:--</span>
+            </div>
+        </div>
+
+        <div id="checkout-container" style="display: grid; grid-template-columns: 1.45fr 0.85fr; gap: 1.5rem; align-items: start;">
+            <form class="card" onsubmit="submitPassengerDetails(event)">
+                <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1rem;">Contact Details (For E-Ticket &amp; Alerts)</h2>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="contactName">Primary Contact Name</label>
+                        <input type="text" id="contactName" class="form-control" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="contactEmail">E-Ticket Email</label>
+                        <input type="email" id="contactEmail" class="form-control" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="contactPhone">Mobile Number</label>
+                        <input type="tel" id="contactPhone" class="form-control" placeholder="+91 9876543210" required>
+                    </div>
+                </div>
+
+                <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1rem;">Passenger Manifest</h2>
+                <div id="passenger-forms-list"></div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; height: 48px; margin-top: 0.75rem;">
+                    <i class="fa-solid fa-arrow-right"></i> Continue to Test Payment
+                </button>
+            </form>
+
+            <aside class="card" id="checkout-summary-card">
+                <div class="skeleton" style="height: 160px;"></div>
+            </aside>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 BusBooker Cloud Reservation System</p>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script src="/js/checkout.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', initPassengerDetailsPage);</script>
+</body>
+</html>

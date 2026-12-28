@@ -5,6 +5,7 @@ import com.Venkatesh.bus_reservation.security.CustomUserDetailsService;
 import com.Venkatesh.bus_reservation.security.JwtAuthenticationEntryPoint;
 import com.Venkatesh.bus_reservation.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -38,6 +39,9 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
 
+    @Value("${app.cors.allowed-origins:*}")
+    private String allowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -48,24 +52,40 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/",
                                 "/login",
+                                "/login-selection",
                                 "/register",
                                 "/admin-login",
-                                "/user-dashboard",
-                                "/admin-dashboard",
                                 "/bus-search",
+                                "/search",
+                                "/seat-selection",
+                                "/passenger-details",
+                                "/payment",
+                                "/confirmation",
+                                "/my-bookings",
+                                "/user-dashboard",
+                                "/profile",
+                                "/admin-dashboard",
+                                "/admin/**",
+                                "/error",
+                                "/error/**",
                                 "/css/**",
                                 "/js/**",
-                                "/error",
+                                "/favicon.ico",
                                 "/actuator/health",
+                                "/actuator/health/**",
                                 "/actuator/info")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/buses/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/routes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/schedules/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/bookings/bus/*/booked-seats").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/buses/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/buses/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/buses/**").hasRole("ADMIN")
-                        .requestMatchers("/api/bookings/**").hasAnyRole("USER", "ADMIN")
-                        .requestMatchers("/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/buses/**", "/api/routes/**", "/api/schedules/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/buses/**", "/api/routes/**", "/api/schedules/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/buses/**", "/api/routes/**", "/api/schedules/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**", "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/bookings").hasRole("ADMIN")
+                        .requestMatchers("/api/bookings/**", "/api/holds/**", "/api/payments/**", "/api/tickets/**", "/api/profile/**")
+                        .hasAnyRole("PASSENGER", "USER", "ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
@@ -81,11 +101,15 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        configuration.setAllowedOriginPatterns(origins.isEmpty() ? List.of("*") : origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(
                 Arrays.asList("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin"));
-        configuration.setExposedHeaders(List.of("Authorization"));
+        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -95,8 +119,7 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-        authProvider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
         return authProvider;
     }

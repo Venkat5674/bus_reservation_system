@@ -1,11 +1,13 @@
 package com.Venkatesh.bus_reservation.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import com.Venkatesh.bus_reservation.entity.User;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
-public interface UserRepository extends JpaRepository<User, Long> {
+import java.util.Optional;
+
+public interface UserRepository extends MongoRepository<User, String> {
 
     boolean existsByEmail(String email);
 
-    java.util.Optional<User> findByEmail(String email);
+    Optional<User> findByEmail(String email);
 }

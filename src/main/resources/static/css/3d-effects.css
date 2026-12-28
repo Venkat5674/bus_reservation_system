@@ -1,0 +1,152 @@
+/* ==============================================================================
+   BUSBOOKER - 3D Perspectives, Card Tilt, Coach Perspective & Ticket Flip
+   Automatically respects prefers-reduced-motion & user 2D fallback toggle
+   ============================================================================== */
+
+/* 1. Home Hero 3D Bus Canvas + 2D Fallback */
+.hero-3d-stage {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    border-radius: 20px;
+    background: radial-gradient(circle at center, rgba(255, 255, 255, 0.22), rgba(15, 23, 42, 0.25));
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#hero-bus-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.hero-2d-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    color: #ffffff;
+    text-align: center;
+}
+
+.hero-2d-fallback .bus-emblem {
+    font-size: 4.5rem;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+}
+
+/* 2. Search Result Card 3D Tilt */
+.tilt-card {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: transform 0.18s ease-out, box-shadow 0.2s ease;
+}
+
+.tilt-card:hover {
+    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+}
+
+/* 3. Perspective 3D Coach Seat Map */
+.coach-perspective-wrapper {
+    perspective: 1100px;
+}
+
+.coach-container.mode-3d {
+    transform: rotateX(14deg) scale(0.97);
+    transform-origin: center top;
+    box-shadow: 0 22px 45px rgba(15, 23, 42, 0.16);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coach-container.mode-3d .seat-item {
+    box-shadow: 0 4px 0 #cbd5e1;
+}
+
+.coach-container.mode-3d .seat-item.selected {
+    box-shadow: 0 4px 0 #047857;
+}
+
+.coach-container.mode-2d {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+}
+
+/* 4. Interactive 3D E-Ticket Flip on Confirmation */
+.ticket-flip-scene {
+    perspective: 1400px;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto 1.5rem;
+}
+
+.ticket-flip-card {
+    position: relative;
+    width: 100%;
+    min-height: 340px;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ticket-flip-card.flipped {
+    transform: rotateY(180deg);
+}
+
+.ticket-face {
+    width: 100%;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-lg);
+    padding: 2rem;
+}
+
+.ticket-face-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    color: #ffffff;
+}
+
+/* Reduced Motion & Explicit 2D Mode Overrides */
+@media (prefers-reduced-motion: reduce) {
+    .tilt-card,
+    .coach-container.mode-3d,
+    .ticket-flip-card,
+    .skeleton {
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .ticket-flip-card.flipped .ticket-face-front {
+        display: none;
+    }
+
+    .ticket-flip-card.flipped .ticket-face-back {
+        position: relative;
+        transform: none;
+    }
+}
+
+body.reduced-motion-mode .tilt-card,
+body.reduced-motion-mode .coach-container.mode-3d,
+body.reduced-motion-mode .ticket-flip-card {
+    transform: none !important;
+    transition: none !important;
+}
+
+body.reduced-motion-mode .ticket-flip-card.flipped .ticket-face-front {
+    display: none;
+}
+
+body.reduced-motion-mode .ticket-flip-card.flipped .ticket-face-back {
+    position: relative;
+    transform: none;
+}

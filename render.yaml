@@ -11,36 +11,19 @@ services:
         value: prod
       - key: PORT
         value: 10000
-      - key: DB_HOST
-        fromDatabase:
-          name: bus-reservation-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: bus-reservation-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: bus-reservation-db
-          property: database
-      - key: DB_USER
-        fromDatabase:
-          name: bus-reservation-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: bus-reservation-db
-          property: password
+      - key: SERVER_ADDRESS
+        value: 0.0.0.0
+      - key: MONGODB_URI
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
         value: vpamudurti@gmail.com
       - key: ADMIN_PASSWORD
-        value: Venkatesh@123
-
-databases:
-  - name: bus-reservation-db
-    plan: free
-    region: oregon
-    databaseName: busdb
-    user: bususer
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: log
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: BusBooker <no-reply@busbooker.app>

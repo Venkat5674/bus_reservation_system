@@ -1,35 +1,31 @@
 package com.Venkatesh.bus_reservation.controller;
 
-import com.Venkatesh.bus_reservation.dto.ApiResponse;
-import com.Venkatesh.bus_reservation.dto.PageResponse;
-import com.Venkatesh.bus_reservation.dto.UserResponseDTO;
-import com.Venkatesh.bus_reservation.entity.User;
-import com.Venkatesh.bus_reservation.repository.UserRepository;
+import com.Venkatesh.bus_reservation.dto.*;
+import com.Venkatesh.bus_reservation.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @RestController
-@RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class UserController {
 
-    private final UserRepository userRepository;
+    private final UserService userService;
 
-    @GetMapping
+    @GetMapping("/api/users")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<PageResponse<UserResponseDTO>>> getAllUsers(Pageable pageable) {
-        Page<User> userPage = userRepository.findAll(pageable);
-        List<UserResponseDTO> content = userPage.getContent().stream()
-                .map(this::mapToDTO)
-                .toList();
+        Page<UserResponseDTO> userPage = userService.getAllUsers(pageable);
 
         PageResponse<UserResponseDTO> pageResponse = PageResponse.<UserResponseDTO>builder()
-                .content(content)
+                .content(userPage.getContent())
                 .pageNumber(userPage.getNumber())
                 .pageSize(userPage.getSize())
                 .totalElements(userPage.getTotalElements())
@@ -44,26 +40,46 @@ public class UserController {
                 .build());
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponseDTO>> getUserById(@PathVariable Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
+    @GetMapping("/api/users/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserResponseDTO>> getUserById(@PathVariable String id) {
         return ResponseEntity.ok(ApiResponse.<UserResponseDTO>builder()
                 .success(true)
-                .data(mapToDTO(user))
+                .data(userService.getUserById(id))
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
-    // Creating users is now handled via AuthController register
+    @GetMapping("/api/profile")
+    public ResponseEntity<ApiResponse<UserResponseDTO>> getMyProfile(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.<UserResponseDTO>builder()
+                .success(true)
+                .data(userService.getProfile(authentication.getName()))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
 
-    private UserResponseDTO mapToDTO(User user) {
-        return UserResponseDTO.builder()
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole())
-                .build();
+    @PutMapping("/api/profile")
+    public ResponseEntity<ApiResponse<UserResponseDTO>> updateMyProfile(
+            Authentication authentication,
+            @RequestBody @Valid UpdateProfileRequest request) {
+        return ResponseEntity.ok(ApiResponse.<UserResponseDTO>builder()
+                .success(true)
+                .message("Profile updated successfully")
+                .data(userService.updateProfile(authentication.getName(), request))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    @PutMapping("/api/profile/password")
+    public ResponseEntity<ApiResponse<Void>> changeMyPassword(
+            Authentication authentication,
+            @RequestBody @Valid ChangePasswordRequest request) {
+        userService.changePassword(authentication.getName(), request);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Password changed successfully")
+                .timestamp(LocalDateTime.now())
+                .build());
     }
 }

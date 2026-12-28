@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test-Mode Payment - BusBooker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links"></nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="checkout-stepper">
+            <span class="step-chip done">1. Select Seats</span>
+            <span class="step-chip done">2. Passenger Details</span>
+            <span class="step-chip active">3. Test Payment</span>
+            <span class="step-chip">4. Confirmation</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+            <h1 style="font-size: 1.65rem; font-weight: 800;">Complete Reservation Payment (Test Mode)</h1>
+            <div class="timer-pill" id="timer-pill">
+                <i class="fa-solid fa-hourglass-half"></i> Seat Hold Expires In: <span id="hold-countdown">--:--</span>
+            </div>
+        </div>
+
+        <div id="payment-container" class="admin-split-grid" style="grid-template-columns: 1.4fr 0.9fr;">
+            <form class="card" onsubmit="submitTestPayment(event)">
+                <div class="alert-banner alert-info">
+                    <i class="fa-solid fa-flask"></i>
+                    <span><strong>Sandbox Test Mode:</strong> Leave the box below unchecked to approve payment immediately.</span>
+                </div>
+
+                <div id="payment-error-box" class="alert-banner alert-error" style="display: none;"></div>
+
+                <div class="form-group">
+                    <label for="payment-method">Payment Method</label>
+                    <select id="payment-method" class="form-control" onchange="updatePaymentPlaceholder()">
+                        <option value="CARD">Credit / Debit Card (Test)</option>
+                        <option value="UPI">UPI Instant Pay (Test)</option>
+                        <option value="NETBANKING">NetBanking (Test)</option>
+                        <option value="WALLET">BusBooker Wallet (Test)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="account-reference" id="account-ref-label">Test Card Number</label>
+                    <input type="text" id="account-reference" class="form-control" value="4242 4242 4242 4242" required>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.4rem; padding: 0.75rem; background: #f8fafc; border-radius: 10px; border: 1px solid var(--border-color);">
+                    <input type="checkbox" id="simulate-failure" style="width: 18px; height: 18px;">
+                    <label for="simulate-failure" style="font-size: 0.88rem; font-weight: 600; cursor: pointer;">
+                        Simulate Payment Failure (tests retry flow while preserving your 5-min seat hold)
+                    </label>
+                </div>
+
+                <button type="submit" id="pay-submit-btn" class="btn btn-primary" style="width: 100%; height: 48px;">
+                    <i class="fa-solid fa-lock"></i> Authorize Test Payment &amp; Confirm Ticket
+                </button>
+            </form>
+
+            <aside class="card" id="checkout-summary-card">
+                <div class="skeleton" style="height: 160px;"></div>
+            </aside>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 BusBooker Cloud Reservation System</p>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script src="/js/checkout.js"></script>
+    <script>
+        function updatePaymentPlaceholder() {
+            const method = document.getElementById('payment-method').value;
+            const label = document.getElementById('account-ref-label');
+            const input = document.getElementById('account-reference');
+            if (method === 'UPI') {
+                label.textContent = 'Test UPI ID';
+                input.value = 'passenger@okaxis';
+            } else if (method === 'NETBANKING') {
+                label.textContent = 'Test Bank Reference';
+                input.value = 'HDFC-TEST-9901';
+            } else if (method === 'WALLET') {
+                label.textContent = 'Test Wallet ID';
+                input.value = 'BUSBOOKER-WALLET-01';
+            } else {
+                label.textContent = 'Test Card Number';
+                input.value = '4242 4242 4242 4242';
+            }
+        }
+        document.addEventListener('DOMContentLoaded', initPaymentPage);
+    </script>
+</body>
+</html>

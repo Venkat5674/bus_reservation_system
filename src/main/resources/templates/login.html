@@ -1,70 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Passenger Sign In - BusBooker</title>
-    <!-- Google Fonts & FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
 </head>
-
 <body>
-    <!-- Navbar -->
-    <nav class="navbar">
+    <header class="navbar">
         <div class="nav-container">
-            <a href="/" class="navbar-brand">
-                <i class="fa-solid fa-bus-simple logo-icon"></i> BusBooker
-            </a>
-            <div class="nav-links">
-                <a href="/register" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Register</a>
-                <a href="/admin-login" class="btn btn-secondary btn-sm"><i class="fa-solid fa-lock"></i> Admin Portal</a>
-            </div>
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links"></nav>
         </div>
-    </nav>
+    </header>
 
-    <div class="auth-wrapper">
+    <main class="auth-wrapper">
         <div class="auth-card">
-            <div style="text-align: center; margin-bottom: 1.5rem;">
-                <div style="width: 56px; height: 56px; background: var(--primary-light); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 0.8rem;">
+            <div style="text-align:center;margin-bottom:1.5rem;">
+                <div style="width:54px;height:54px;background:var(--primary-light);color:var(--primary);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:0.75rem;">
                     <i class="fa-solid fa-user"></i>
                 </div>
-                <h2>Passenger Login</h2>
-                <p>Welcome back! Enter your credentials to manage your journeys.</p>
+                <h1 style="font-size:1.55rem;font-weight:800;">Passenger Sign In</h1>
+                <p style="color:var(--text-muted);font-size:0.9rem;">Access your reservations, held seats, and PDF boarding passes.</p>
             </div>
 
-            <div id="error-alert" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 0.8rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-size: 0.9rem;"></div>
+            <div id="error-alert" class="alert-banner alert-error" style="display:none;"></div>
 
-            <form onsubmit="handleLogin(event, 'ROLE_USER')">
+            <form onsubmit="handleLogin(event)">
                 <div class="form-group">
-                    <label>Email Address</label>
+                    <label for="email">Email Address</label>
                     <div class="input-with-icon">
                         <i class="fa-solid fa-envelope"></i>
-                        <input type="email" id="email" class="form-control" placeholder="name@example.com" required>
+                        <input type="email" id="email" class="form-control" placeholder="passenger@example.com" required>
                     </div>
                 </div>
-
-                <div class="form-group" style="margin-bottom: 1.5rem;">
-                    <label>Password</label>
+                <div class="form-group">
+                    <label for="password">Password</label>
                     <div class="input-with-icon">
                         <i class="fa-solid fa-lock"></i>
-                        <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+                        <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
                     </div>
                 </div>
-
-                <button type="submit" class="btn btn-primary" style="width: 100%; height: 48px;">
+                <button type="submit" class="btn btn-primary" style="width:100%;height:46px;">
                     <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
                 </button>
             </form>
 
-            <div style="text-align: center; margin-top: 1.8rem; padding-top: 1.2rem; border-top: 1px solid var(--border-color); font-size: 0.92rem; color: var(--text-muted);">
-                Don't have an account? <a href="/register" style="color: var(--primary); font-weight: 700; text-decoration: none;">Register Now</a>
+            <div style="text-align:center;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border-color);font-size:0.9rem;color:var(--text-muted);">
+                New here? <a href="/register" style="color:var(--primary);font-weight:700;text-decoration:none;">Create Passenger Account</a> &bull;
+                <a href="/admin-login" style="color:var(--secondary);font-weight:700;text-decoration:none;">Admin Portal</a>
             </div>
         </div>
-    </div>
+    </main>
 
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
 </body>
-
 </html>

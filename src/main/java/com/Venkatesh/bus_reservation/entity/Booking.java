@@ -1,15 +1,14 @@
 package com.Venkatesh.bus_reservation.entity;
 
-import jakarta.persistence.*;
 import lombok.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
-@Entity
-@Table(name = "bookings",
-       indexes = {
-           @Index(name = "idx_bus_seat_status", columnList = "bus_id, seatNumber, status")
-       })
+@Document(collection = "bookings")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,22 +17,65 @@ import java.time.LocalDateTime;
 public class Booking {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Indexed(unique = true)
+    private String pnr;
 
-    @ManyToOne
-    @JoinColumn(name = "bus_id", nullable = false)
-    private Bus bus;
+    @Indexed
+    private String userId;
 
-    @Column(nullable = false)
-    private Integer seatNumber;
+    @Indexed
+    private String scheduleId;
+
+    private String busId;
+
+    private String routeId;
+
+    private String busNumber;
+
+    private String operatorName;
+
+    private String busType;
+
+    private String source;
+
+    private String destination;
+
+    private LocalDateTime departureTime;
+
+    private LocalDateTime arrivalTime;
+
+    private List<Integer> seatNumbers;
+
+    private List<PassengerInfo> passengers;
+
+    private String contactName;
+
+    private String contactEmail;
+
+    private String contactPhone;
+
+    private Double baseFare;
+
+    private Double taxAmount;
+
+    private Double totalAmount;
+
+    private String status; // HELD, CONFIRMED, CANCELLED, EXPIRED
+
+    private String paymentStatus; // PENDING, PAID, FAILED, REFUNDED
+
+    private String paymentId;
+
+    private Double refundAmount;
+
+    @Indexed
+    private LocalDateTime holdExpiresAt;
 
     private LocalDateTime bookingTime;
 
-    @Column(nullable = false)
-    private String status; // CONFIRMED, CANCELLED
+    private LocalDateTime confirmedAt;
+
+    private LocalDateTime cancelledAt;
 }

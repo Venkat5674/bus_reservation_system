@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Schedules - BusBooker Admin</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker <span class="badge badge-primary">Admin</span></a>
+            <nav class="nav-links" id="nav-links" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="admin-banner">
+            <div>
+                <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.8px;color:#f87171;font-weight:700;margin-bottom:0.25rem;">
+                    <i class="fa-solid fa-calendar-days"></i> Departure Timetable
+                </div>
+                <h1>Publish &amp; Manage Trip Schedules</h1>
+                <p>Assign coaches to corridors, set dynamic ticket pricing, and monitor live seat occupancy.</p>
+            </div>
+            <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;padding:0.45rem 0.9rem;" id="admin-identity-badge">
+                <i class="fa-solid fa-user-shield"></i> Administrator
+            </span>
+        </section>
+
+        <nav class="admin-tabs" aria-label="Admin Sections">
+            <a href="/admin-dashboard" class="admin-tab"><i class="fa-solid fa-chart-line"></i> Overview &amp; Reports</a>
+            <a href="/admin/buses" class="admin-tab"><i class="fa-solid fa-bus"></i> Manage Buses</a>
+            <a href="/admin/routes" class="admin-tab"><i class="fa-solid fa-route"></i> Manage Routes</a>
+            <a href="/admin/schedules" class="admin-tab active"><i class="fa-solid fa-calendar-days"></i> Manage Schedules</a>
+            <a href="/bus-search" class="admin-tab" style="margin-left:auto;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Public Search View</a>
+        </nav>
+
+        <form class="card" id="schedule-form" style="margin-bottom:1.75rem;" onsubmit="handleSaveSchedule(event)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.15rem;flex-wrap:wrap;gap:0.75rem;">
+                <h2 style="font-size:1.15rem;font-weight:800;" id="schedule-form-title">
+                    <i class="fa-solid fa-calendar-plus" style="color:var(--primary);"></i> Schedule Departure
+                </h2>
+                <button type="button" id="sched-cancel-edit-btn" onclick="resetScheduleForm()" class="btn btn-secondary btn-sm" style="display:none;">
+                    <i class="fa-solid fa-xmark"></i> Cancel Edit
+                </button>
+            </div>
+            <input type="hidden" id="edit-sched-id" name="scheduleId">
+            <div class="admin-form-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="sched-bus-id">Select Bus Coach</label>
+                    <select name="busId" id="sched-bus-id" class="form-control" required></select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="sched-route-id">Select Corridor Route</label>
+                    <select name="routeId" id="sched-route-id" class="form-control" required></select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="sched-dep">Departure Date &amp; Time</label>
+                    <input type="datetime-local" name="departureTime" id="sched-dep" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="sched-arr">Arrival Date &amp; Time</label>
+                    <input type="datetime-local" name="arrivalTime" id="sched-arr" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="sched-fare">Base Ticket Fare ($)</label>
+                    <input type="number" step="0.01" min="1" id="sched-fare" name="baseFare" value="25.00" class="form-control" required>
+                </div>
+            </div>
+            <button type="submit" id="sched-submit-btn" class="btn btn-primary" style="margin-top:0.5rem;">
+                <i class="fa-solid fa-calendar-plus"></i> Publish Schedule
+            </button>
+        </form>
+
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.75rem;">
+                <h2 style="font-size:1.15rem;font-weight:800;">Published Schedules (<span id="schedules-count">0</span>)</h2>
+                <button type="button" onclick="loadAdminSchedules()" class="btn btn-secondary btn-sm"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Coach &amp; Operator</th><th>Corridor</th><th>Departure &rarr; Arrival</th><th>Base Fare</th><th>Seat Occupancy</th><th>Actions</th></tr></thead>
+                    <tbody id="admin-schedules-body">
+                        <tr><td colspan="6"><div class="skeleton" style="height:32px;"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer"><p>&copy; 2026 BusBooker Fleet &amp; Operations Portal</p></footer>
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', initAdminSchedulesPage);</script>
+</body>
+</html>

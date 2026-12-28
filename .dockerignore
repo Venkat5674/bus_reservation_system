@@ -1,10 +1,12 @@
 target/
-!target/*.jar
 .git
 .gitignore
 .env*
 data/
-*.md
 deploy/
+*.md
+*.pdf
+generate_pdf.py
+smoke-tests*
 .vscode/
 .idea/

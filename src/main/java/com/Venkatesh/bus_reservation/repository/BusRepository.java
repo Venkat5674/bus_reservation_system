@@ -1,13 +1,16 @@
 package com.Venkatesh.bus_reservation.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import com.Venkatesh.bus_reservation.entity.Bus;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
+import java.util.Optional;
 
-public interface BusRepository extends JpaRepository<Bus, Long> {
-
-    List<Bus> findBySourceAndDestination(String source, String destination);
+public interface BusRepository extends MongoRepository<Bus, String> {
 
     boolean existsByBusNumber(String busNumber);
+
+    Optional<Bus> findByBusNumber(String busNumber);
+
+    List<Bus> findByActiveTrue();
 }

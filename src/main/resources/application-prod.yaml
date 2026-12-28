@@ -1,24 +1,13 @@
 server:
   port: ${PORT:8080}
+  address: 0.0.0.0
   shutdown: graceful
 
 spring:
-  datasource:
-    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}?sslmode=${DB_SSLMODE:prefer}}}
-    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:${DB_USERNAME:postgres}}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:}}
-    driver-class-name: ${DB_DRIVER:org.postgresql.Driver}
-    hikari:
-      connection-timeout: 30000
-      maximum-pool-size: 10
-      minimum-idle: 2
-      idle-timeout: 600000
-      max-lifetime: 1800000
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: false
-    open-in-view: false
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:${SPRING_DATA_MONGODB_URI}}
+      auto-index-creation: true
 
 management:
   endpoints:
@@ -36,3 +25,4 @@ logging:
     root: WARN
     com.Venkatesh.bus_reservation: INFO
     org.springframework.boot: INFO
+    org.mongodb.driver: WARN

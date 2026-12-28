@@ -1,11 +1,14 @@
 package com.Venkatesh.bus_reservation.entity;
 
-import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-@Entity
-@Table(name = "buses")
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Document(collection = "buses")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -14,30 +17,21 @@ import java.time.LocalDateTime;
 public class Bus {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false, unique = true)
+    @Indexed(unique = true)
     private String busNumber;
 
-    @Column(nullable = false)
-    private String source;
+    private String operatorName;
 
-    @Column(nullable = false)
-    private String destination;
+    private String busType; // AC_SLEEPER, AC_SEATER, NON_AC_SLEEPER, VOLVO_MULTI_AXLE
 
-    @Column(nullable = false)
-    private LocalDateTime departureTime;
-
-    @Column(nullable = false)
-    private LocalDateTime arrivalTime;
-
-    @Column(nullable = false)
     private Integer totalSeats;
 
-    @Column(nullable = false)
-    private Integer availableSeats;
+    private List<String> amenities;
 
-    @Column(nullable = false)
-    private Double price;
+    @Builder.Default
+    private boolean active = true;
+
+    private LocalDateTime createdAt;
 }

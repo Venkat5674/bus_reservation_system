@@ -1,172 +1,135 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BusBooker - India's Favorite Bus Ticket Booking Platform</title>
-    <!-- Google Fonts & FontAwesome -->
+    <title>BusBooker - Next-Gen Cloud Bus Reservations</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/3d-effects.css">
 </head>
-
-<body onload="checkLoginState()">
-
-    <!-- Navbar -->
-    <nav class="navbar">
+<body>
+    <header class="navbar">
         <div class="nav-container">
-            <a href="/" class="navbar-brand">
-                <i class="fa-solid fa-bus-simple logo-icon"></i> BusBooker
-            </a>
-            <div class="nav-links" id="nav-links">
-                <a href="/bus-search"><i class="fa-solid fa-magnifying-glass"></i> Search Buses</a>
-                <a href="/login" class="btn btn-secondary btn-sm"><i class="fa-solid fa-user"></i> Login</a>
-                <a href="/register" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Register</a>
-            </div>
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links" aria-label="Primary Navigation"></nav>
         </div>
-    </nav>
+    </header>
 
-    <!-- Hero Banner with RedBus / AbhiBus Gradient -->
-    <div class="hero-wrapper">
-        <h1 class="hero-title">Book Bus Tickets Online</h1>
-        <p class="hero-subtitle">Travel safely across thousands of destinations with India's most trusted bus booking network.</p>
-    </div>
+    <main>
+        <section class="hero-wrapper">
+            <div class="hero-inner">
+                <div>
+                    <span class="badge" style="background: rgba(255,255,255,0.2); color: #fff; margin-bottom: 0.75rem;">
+                        <i class="fa-solid fa-bolt"></i> Powered by MongoDB Atlas &amp; 5-Min Atomic Seat Holds
+                    </span>
+                    <h1 class="hero-title">Smart, Instant Bus Ticket Booking</h1>
+                    <p class="hero-subtitle">Preview live routes, pick your seats on our interactive 3D coach deck, pay safely in test mode, and download instant PDF boarding passes.</p>
+                </div>
 
-    <!-- Floating Search Widget -->
-    <div class="search-widget-card">
-        <form id="search-form" onsubmit="redirectToSearch(event)">
-            <div class="search-form-grid">
-                <div class="input-icon-group">
-                    <label>From (Source)</label>
-                    <div class="input-with-icon">
-                        <i class="fa-solid fa-location-dot"></i>
-                        <input type="text" id="source" placeholder="Enter departure city" value="Hyderabad" required>
+                <!-- Lazy-Loaded Three.js 3D Bus Stage with Automatic 2D Fallback -->
+                <div class="hero-3d-stage" id="hero-3d-stage" aria-label="3D Luxury Coach Showcase">
+                    <canvas id="hero-bus-canvas"></canvas>
+                    <div class="hero-2d-fallback" id="hero-2d-fallback" style="display: none;">
+                        <i class="fa-solid fa-bus bus-emblem" aria-hidden="true"></i>
+                        <div style="font-weight: 800; font-size: 1.1rem;">BusBooker Royal AC Coach</div>
+                        <div style="font-size: 0.85rem; opacity: 0.85;">2D Accessible Preview Active</div>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <div class="swap-btn" onclick="swapCities()" title="Swap cities">
-                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
-                </div>
+        <section class="container" style="padding-top: 0;">
+            <div class="search-widget-card">
+                <form id="search-form" onsubmit="redirectToSearch(event)">
+                    <div class="search-form-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="source">From City</label>
+                            <div class="input-with-icon">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <input type="text" id="source" class="form-control" placeholder="e.g. Hyderabad" value="Hyderabad">
+                            </div>
+                        </div>
 
-                <div class="input-icon-group">
-                    <label>To (Destination)</label>
-                    <div class="input-with-icon">
-                        <i class="fa-solid fa-location-crosshairs"></i>
-                        <input type="text" id="destination" placeholder="Enter destination city" value="Bangalore" required>
+                        <button type="button" class="swap-btn" onclick="swapCities()" aria-label="Swap origin and destination">
+                            <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                        </button>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="destination">To City</label>
+                            <div class="input-with-icon">
+                                <i class="fa-solid fa-location-crosshairs"></i>
+                                <input type="text" id="destination" class="form-control" placeholder="e.g. Bangalore" value="Bangalore">
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="travel-date">Travel Date (Optional)</label>
+                            <div class="input-with-icon">
+                                <i class="fa-regular fa-calendar-days"></i>
+                                <input type="date" id="travel-date" class="form-control">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="height: 46px; padding: 0 1.6rem;">
+                            <i class="fa-solid fa-magnifying-glass"></i> Search Buses
+                        </button>
                     </div>
-                </div>
+                </form>
 
-                <div class="input-icon-group">
-                    <label>Travel Date</label>
-                    <div class="input-with-icon">
-                        <i class="fa-regular fa-calendar-days"></i>
-                        <input type="date" id="travel-date" required>
-                    </div>
-                </div>
-
-                <div style="margin-top: 1.25rem;">
-                    <button type="submit" class="btn btn-primary" style="width: 100%; height: 50px;">
-                        <i class="fa-solid fa-magnifying-glass"></i> Search Buses
-                    </button>
+                <div class="popular-routes">
+                    <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Popular Corridors:</span>
+                    <button type="button" class="route-pill" onclick="quickGo('Hyderabad', 'Bangalore')">Hyderabad &rarr; Bangalore</button>
+                    <button type="button" class="route-pill" onclick="quickGo('Mumbai', 'Pune')">Mumbai &rarr; Pune</button>
+                    <button type="button" class="route-pill" onclick="quickGo('Bangalore', 'Chennai')">Bangalore &rarr; Chennai</button>
+                    <button type="button" class="route-pill" onclick="quickGo('Delhi', 'Jaipur')">Delhi &rarr; Jaipur</button>
+                    <a href="/bus-search" class="route-pill" style="background: var(--primary-light); color: var(--primary-hover);">Browse All Trips &rarr;</a>
                 </div>
             </div>
 
-            <!-- Popular Route Quick Pills -->
-            <div class="popular-routes">
-                <span><i class="fa-solid fa-fire" style="color: var(--primary);"></i> Trending:</span>
-                <span class="route-pill" onclick="fillRoute('Hyderabad', 'Bangalore')">Hyderabad &rarr; Bangalore</span>
-                <span class="route-pill" onclick="fillRoute('Mumbai', 'Pune')">Mumbai &rarr; Pune</span>
-                <span class="route-pill" onclick="fillRoute('Chennai', 'Bangalore')">Chennai &rarr; Bangalore</span>
-                <span class="route-pill" onclick="fillRoute('Delhi', 'Jaipur')">Delhi &rarr; Jaipur</span>
-                <span class="route-pill" onclick="fillRoute('Vijayawada', 'Hyderabad')">Vijayawada &rarr; Hyderabad</span>
-            </div>
-        </form>
-    </div>
-
-    <!-- Main Value Proposition & Features -->
-    <div class="container" style="margin-bottom: 4rem;">
-        <div style="text-align: center; margin-bottom: 2.5rem;">
-            <span class="badge badge-primary">Why BusBooker</span>
-            <h2 style="font-size: 2.2rem; font-weight: 800; margin-top: 0.5rem;">The Smartest Way to Travel</h2>
-            <p style="color: var(--text-muted);">Experience seamless bus ticketing with guaranteed seats and instant refunds.</p>
-        </div>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.8rem;">
-            <div style="background: white; padding: 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); text-align: center;">
-                <div style="width: 60px; height: 60px; background: var(--primary-light); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1.2rem;">
-                    <i class="fa-solid fa-couch"></i>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+                <div class="card">
+                    <i class="fa-solid fa-shield-halved fa-xl" style="color: var(--primary); margin-bottom: 0.75rem;"></i>
+                    <h3 style="font-size: 1.05rem; font-weight: 800;">Zero Double-Booking</h3>
+                    <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.35rem;">MongoDB atomic compound locks hold your seats exclusively for 5 minutes during checkout.</p>
                 </div>
-                <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem;">Live Seat Selection</h3>
-                <p style="color: var(--text-muted); font-size: 0.92rem;">Choose your preferred window, aisle, or sleeper berth in real-time with our interactive coach layout.</p>
-            </div>
-
-            <div style="background: white; padding: 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); text-align: center;">
-                <div style="width: 60px; height: 60px; background: #ecfdf5; color: #10b981; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1.2rem;">
-                    <i class="fa-solid fa-ban"></i>
+                <div class="card">
+                    <i class="fa-solid fa-file-pdf fa-xl" style="color: var(--accent); margin-bottom: 0.75rem;"></i>
+                    <h3 style="font-size: 1.05rem; font-weight: 800;">Instant PDF E-Tickets</h3>
+                    <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.35rem;">Flip your 3D boarding pass and download a crisp PDF ticket streamed directly from memory.</p>
                 </div>
-                <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem;">Instant Cancellation</h3>
-                <p style="color: var(--text-muted); font-size: 0.92rem;">Plans changed? Cancel your ticket with one click from your dashboard with immediate seat release.</p>
-            </div>
-
-            <div style="background: white; padding: 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); text-align: center;">
-                <div style="width: 60px; height: 60px; background: #eff6ff; color: #2563eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1.2rem;">
-                    <i class="fa-solid fa-map-location-dot"></i>
+                <div class="card">
+                    <i class="fa-solid fa-rotate-left fa-xl" style="color: var(--success); margin-bottom: 0.75rem;"></i>
+                    <h3 style="font-size: 1.05rem; font-weight: 800;">Instant Seat Recycling</h3>
+                    <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.35rem;">Cancel in one click with tiered refunds while seats become instantly available for others.</p>
                 </div>
-                <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem;">Interactive Route Maps</h3>
-                <p style="color: var(--text-muted); font-size: 0.92rem;">Preview boarding points, dropping stops, and full route maps integrated with live OpenStreetMap view.</p>
             </div>
+        </section>
+    </main>
 
-            <div style="background: white; padding: 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); text-align: center;">
-                <div style="width: 60px; height: 60px; background: #fef3c7; color: #d97706; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1.2rem;">
-                    <i class="fa-solid fa-shield-halved"></i>
-                </div>
-                <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem;">Safe & Verified Fleet</h3>
-                <p style="color: var(--text-muted); font-size: 0.92rem;">Travel in certified BharatBenz, Volvo Multi-Axle, and Scania coaches with GPS tracking & sanitization.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Footer -->
-    <footer style="margin-top: auto; background: white; border-top: 1px solid var(--border-color); padding: 2.5rem 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.9rem;">
-        <div class="container" style="padding: 0;">
-            <p style="font-weight: 700; color: var(--text-main); font-size: 1.1rem; margin-bottom: 0.5rem;">
-                <i class="fa-solid fa-bus" style="color: var(--primary);"></i> BusBooker Platform
-            </p>
-            <p>&copy; 2026 BusBooker Inc. High performance Spring Boot reservation system.</p>
-        </div>
+    <footer class="site-footer">
+        <p>&copy; 2026 BusBooker Cloud Reservation System &bull; Java 21, Spring Boot &amp; MongoDB Atlas</p>
     </footer>
 
-    <script src="/js/auth.js"></script>
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
     <script src="/js/bus.js"></script>
+    <script src="/js/three-bus.js"></script>
     <script>
-        // Set default travel date to tomorrow
-        const tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        document.getElementById('travel-date').value = tomorrow.toISOString().split('T')[0];
-
         function redirectToSearch(e) {
             e.preventDefault();
-            const src = encodeURIComponent(document.getElementById('source').value.trim());
-            const dest = encodeURIComponent(document.getElementById('destination').value.trim());
-            window.location.href = `/bus-search?source=${src}&destination=${dest}`;
+            const p = new URLSearchParams();
+            const src = document.getElementById('source').value.trim();
+            const dest = document.getElementById('destination').value.trim();
+            const dt = document.getElementById('travel-date').value;
+            if (src) p.set('source', src);
+            if (dest) p.set('destination', dest);
+            if (dt) p.set('travelDate', dt);
+            window.location.href = `/bus-search?${p.toString()}`;
         }
-
-        function checkLoginState() {
-            const token = localStorage.getItem('token');
-            const role = localStorage.getItem('role');
-            const navLinks = document.getElementById('nav-links');
-
-            if (token) {
-                const dashboardUrl = role === 'ROLE_ADMIN' ? '/admin-dashboard' : '/user-dashboard';
-                const dashboardLabel = role === 'ROLE_ADMIN' ? 'Admin Panel' : 'My Bookings';
-                navLinks.innerHTML = `
-                    <a href="/bus-search"><i class="fa-solid fa-magnifying-glass"></i> Search Buses</a>
-                    <a href="${dashboardUrl}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-ticket"></i> ${dashboardLabel}</a>
-                    <button onclick="logout()" class="btn btn-danger-outline btn-sm"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
-                `;
-            }
+        function quickGo(src, dest) {
+            window.location.href = `/bus-search?source=${encodeURIComponent(src)}&destination=${encodeURIComponent(dest)}`;
         }
     </script>
 </body>
-
 </html>

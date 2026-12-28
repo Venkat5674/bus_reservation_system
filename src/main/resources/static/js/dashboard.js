@@ -1,391 +1,612 @@
 // ==============================================================================
-// Dashboard & Ticket Management Logic
+// Passenger Dashboard, Profile, and Admin Operations (Buses / Routes / Schedules)
 // ==============================================================================
 
-function checkAuth(requiredRole) {
-    const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
+let adminBusesCache = [];
+let adminRoutesCache = [];
+let adminSchedulesCache = [];
 
-    // 1. Missing Token Check
-    if (!token) {
-        sessionStorage.setItem('redirect_after_login', window.location.pathname);
-        if (requiredRole === 'ROLE_ADMIN') {
-            window.location.href = '/admin-login';
-        } else {
-            window.location.href = '/login';
-        }
-        return false;
+function showAdminIdentity() {
+    const payload = typeof getTokenPayload === 'function' ? getTokenPayload() : null;
+    const badge = document.getElementById('admin-identity-badge');
+    if (badge && payload && payload.sub) {
+        badge.innerHTML = `<i class="fa-solid fa-user-shield"></i> ${escapeHtml(payload.sub)}`;
     }
-
-    // 2. JWT Expiration Check
-    try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        const currentTime = Math.floor(Date.now() / 1000);
-        if (payload.exp && payload.exp < currentTime) {
-            console.warn("User session has expired");
-            localStorage.removeItem('token');
-            localStorage.removeItem('role');
-            sessionStorage.setItem('redirect_after_login', window.location.pathname);
-            alert("Your session has expired. Please sign in again.");
-            window.location.href = requiredRole === 'ROLE_ADMIN' ? '/admin-login' : '/login';
-            return false;
-        }
-
-        // Show user email if badge exists
-        const adminBadge = document.getElementById('admin-user-badge');
-        if (adminBadge && payload.sub) {
-            adminBadge.innerHTML = `<i class="fa-solid fa-user-shield"></i> ${payload.sub}`;
-        }
-    } catch (e) {
-        console.error("Invalid token format:", e);
-        localStorage.removeItem('token');
-        localStorage.removeItem('role');
-        window.location.href = '/login';
-        return false;
-    }
-
-    // 3. Role Authorization Check
-    if (requiredRole && role !== requiredRole) {
-        showToast('Access restricted to ' + (requiredRole === 'ROLE_ADMIN' ? 'Administrators' : 'Passengers'), 'error');
-        setTimeout(() => {
-            window.location.href = role === 'ROLE_ADMIN' ? '/admin-dashboard' : '/user-dashboard';
-        }, 1200);
-        return false;
-    }
-
-    return true;
 }
 
-// ==============================================================================
-// User Dashboard: Bookings, E-Ticket & Real Cancellation
-// ==============================================================================
-function loadUserBookings() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    const userId = payload.userId;
+async function loadMyBookings() {
+    if (!requireAuth()) return;
     const container = document.getElementById('booking-list');
-    container.innerHTML = `
-        <div style="text-align: center; padding: 3rem;">
-            <i class="fa-solid fa-spinner fa-spin fa-2x" style="color: var(--primary);"></i>
-            <p style="margin-top: 1rem; color: var(--text-muted);">Fetching your tickets & reservations...</p>
-        </div>
-    `;
+    if (!container) return;
 
-    // Try fetching user specific bookings first, fallback to all bookings
-    const fetchUrl = userId ? `/api/bookings/user/${userId}` : `/api/bookings`;
+    container.innerHTML = `<div class="state-box"><i class="fa-solid fa-spinner fa-spin fa-2x" style="color:var(--primary);"></i><p style="margin-top:0.8rem;color:var(--text-muted);">Loading your bookings...</p></div>`;
 
-    fetch(fetchUrl, {
-        headers: { 'Authorization': 'Bearer ' + token }
-    })
-        .then(res => res.json())
-        .then(data => {
-            container.innerHTML = '';
-            let bookings = [];
+    try {
+        const res = await apiFetch('/api/bookings/my');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Unable to load bookings');
 
-            if (data.success && data.data) {
-                bookings = Array.isArray(data.data) ? data.data : (data.data.content || []);
-            }
+        const bookings = data.data || [];
+        const confirmed = bookings.filter(b => b.status === 'CONFIRMED').length;
+        const cancelled = bookings.filter(b => b.status === 'CANCELLED').length;
 
-            // Update statistics cards
-            const totalTrips = bookings.length;
-            const confirmedTrips = bookings.filter(b => b.status === 'CONFIRMED').length;
-            const cancelledTrips = bookings.filter(b => b.status === 'CANCELLED').length;
+        if (document.getElementById('stat-total-trips')) {
+            document.getElementById('stat-total-trips').textContent = bookings.length;
+            document.getElementById('stat-confirmed-trips').textContent = confirmed;
+            document.getElementById('stat-cancelled-trips').textContent = cancelled;
+        }
 
-            if (document.getElementById('stat-total-trips')) {
-                document.getElementById('stat-total-trips').innerText = totalTrips;
-                document.getElementById('stat-confirmed-trips').innerText = confirmedTrips;
-                document.getElementById('stat-cancelled-trips').innerText = cancelledTrips;
-            }
-
-            if (bookings.length === 0) {
-                container.innerHTML = `
-                <div style="text-align: center; background: white; padding: 4rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                    <i class="fa-solid fa-ticket-simple fa-3x" style="color: #cbd5e1; margin-bottom: 1rem;"></i>
-                    <h3>No Bookings Found</h3>
-                    <p style="color: var(--text-muted); margin-top: 0.5rem;">You haven't booked any bus tickets yet. Start planning your journey!</p>
-                    <a href="/bus-search" class="btn btn-primary" style="margin-top: 1.5rem;">
-                        <i class="fa-solid fa-magnifying-glass"></i> Search Buses
-                    </a>
+        if (bookings.length === 0) {
+            container.innerHTML = `
+                <div class="state-box">
+                    <i class="fa-solid fa-ticket-simple fa-3x" style="color:#cbd5e1;margin-bottom:1rem;"></i>
+                    <h3>No Bookings Yet</h3>
+                    <p style="color:var(--text-muted);margin-top:0.4rem;">Book your first trip with instant seat selection and downloadable PDF tickets.</p>
+                    <a href="/bus-search" class="btn btn-primary" style="margin-top:1.25rem;">Search Buses</a>
                 </div>
             `;
-                return;
-            }
+            return;
+        }
 
-            bookings.forEach(booking => {
-                container.innerHTML += renderTicketCard(booking);
-            });
-        })
-        .catch(err => {
-            console.error("Failed to load bookings:", err);
-            container.innerHTML = `<p style="color: var(--danger); text-align: center;">Error loading reservations.</p>`;
-        });
+        container.innerHTML = bookings.map(renderTicketCard).join('');
+    } catch (err) {
+        container.innerHTML = `<div class="state-box"><p style="color:var(--danger);font-weight:700;">${escapeHtml(err.message)}</p></div>`;
+    }
 }
 
-function renderTicketCard(booking) {
-    const isConfirmed = booking.status === 'CONFIRMED';
-    const statusBadge = isConfirmed
-        ? `<span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Confirmed</span>`
-        : `<span class="badge badge-danger"><i class="fa-solid fa-circle-xmark"></i> Cancelled</span>`;
+function renderTicketCard(b) {
+    const dep = b.departureTime ? new Date(b.departureTime) : new Date();
+    const arr = b.arrivalTime ? new Date(b.arrivalTime) : new Date();
+    const statusMap = {
+        CONFIRMED: 'badge-success',
+        CANCELLED: 'badge-danger',
+        HELD: 'badge-warning',
+        EXPIRED: 'badge-info'
+    };
+    const badgeCls = statusMap[b.status] || 'badge-info';
 
-    const depDate = booking.bus.departureTime ? new Date(booking.bus.departureTime) : new Date();
-    const arrDate = booking.bus.arrivalTime ? new Date(booking.bus.arrivalTime) : new Date();
-
-    const formattedDate = depDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-    const formattedDepTime = depDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const formattedArrTime = arrDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let actions = '';
+    if (b.status === 'CONFIRMED') {
+        actions = `
+            <button type="button" onclick="downloadTicketPdf('${escapeHtml(b.id)}', '${escapeHtml(b.pnr)}')" class="btn btn-primary btn-sm" style="width:100%;margin-bottom:0.45rem;">
+                <i class="fa-solid fa-file-pdf"></i> E-Ticket PDF
+            </button>
+            <button type="button" onclick="handleCancelBooking('${escapeHtml(b.id)}', '${escapeHtml(b.pnr)}')" class="btn btn-danger-outline btn-sm" style="width:100%;">
+                <i class="fa-solid fa-ban"></i> Cancel & Refund
+            </button>
+        `;
+    } else if (b.status === 'HELD') {
+        actions = `
+            <a href="/payment?bookingId=${encodeURIComponent(b.id)}" class="btn btn-primary btn-sm" style="width:100%;margin-bottom:0.45rem;">
+                <i class="fa-solid fa-credit-card"></i> Complete Payment
+            </a>
+            <button type="button" onclick="handleCancelBooking('${escapeHtml(b.id)}', '${escapeHtml(b.pnr)}')" class="btn btn-secondary btn-sm" style="width:100%;">Release Hold</button>
+        `;
+    } else if (b.status === 'CANCELLED') {
+        actions = `<div style="font-size:0.82rem;color:#b91c1c;font-weight:700;">Refunded: $${Number(b.refundAmount || 0).toFixed(2)}</div>`;
+    } else {
+        actions = `<div style="font-size:0.82rem;color:var(--text-muted);font-weight:700;">Hold Expired</div>`;
+    }
 
     return `
-        <div class="ticket-card" id="ticket-${booking.id}">
+        <article class="ticket-card">
             <div class="ticket-main">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;gap:0.75rem;flex-wrap:wrap;">
                     <div>
-                        <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                            E-Ticket / PNR: #BK-${booking.id}
-                        </div>
-                        <h3 style="font-size: 1.3rem; font-weight: 800; color: var(--text-main); margin-top: 0.2rem;">
-                            <i class="fa-solid fa-bus" style="color: var(--primary);"></i> ${booking.bus.busNumber}
-                        </h3>
+                        <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);">PNR: ${escapeHtml(b.pnr)}</div>
+                        <h3 style="font-size:1.15rem;font-weight:800;">${escapeHtml(b.operatorName || 'BusBooker')} &bull; ${escapeHtml(b.busNumber)}</h3>
                     </div>
-                    <div>${statusBadge}</div>
+                    <span class="badge ${badgeCls}">${escapeHtml(b.status)}</span>
                 </div>
 
-                <div class="journey-timeline" style="margin-bottom: 1.5rem;">
-                    <div class="timeline-point" style="text-align: left;">
-                        <div class="point-time">${formattedDepTime}</div>
-                        <div class="point-city" style="font-size: 1rem; color: var(--text-main); font-weight: 700;">${booking.bus.source}</div>
-                        <div style="font-size: 0.75rem; color: var(--text-muted);">${formattedDate}</div>
+                <div class="journey-timeline" style="margin-bottom:1rem;">
+                    <div>
+                        <div class="point-time">${escapeHtml(dep.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
+                        <div class="point-city">${escapeHtml(b.source)} (${escapeHtml(dep.toLocaleDateString())})</div>
                     </div>
-
-                    <div class="timeline-duration" style="padding: 0 1.5rem;">
-                        <i class="fa-solid fa-arrow-right-long" style="color: var(--primary); font-size: 1.2rem;"></i>
-                        <span class="duration-text">Direct Express</span>
-                    </div>
-
-                    <div class="timeline-point" style="text-align: right;">
-                        <div class="point-time">${formattedArrTime}</div>
-                        <div class="point-city" style="font-size: 1rem; color: var(--text-main); font-weight: 700;">${booking.bus.destination}</div>
-                        <div style="font-size: 0.75rem; color: var(--text-muted);">Express Arrival</div>
+                    <i class="fa-solid fa-arrow-right-long" style="color:var(--primary);"></i>
+                    <div style="text-align:right;">
+                        <div class="point-time">${escapeHtml(arr.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
+                        <div class="point-city">${escapeHtml(b.destination)}</div>
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 2rem; font-size: 0.88rem; color: var(--text-muted); border-top: 1px dashed var(--border-color); padding-top: 1rem;">
-                    <div><strong style="color: var(--text-main);">Passenger:</strong> ${booking.user.name}</div>
-                    <div><strong style="color: var(--text-main);">Email:</strong> ${booking.user.email}</div>
-                    <div><strong style="color: var(--text-main);">Fare:</strong> $${booking.bus.price.toFixed(2)}</div>
+                <div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.86rem;color:var(--text-muted);border-top:1px dashed var(--border-color);padding-top:0.75rem;">
+                    <span><strong>Contact:</strong> ${escapeHtml(b.contactEmail)}</span>
+                    <span><strong>Total:</strong> $${Number(b.totalAmount || 0).toFixed(2)}</span>
+                    <span><strong>Payment:</strong> ${escapeHtml(b.paymentStatus)}</span>
                 </div>
             </div>
 
             <div class="ticket-stub">
-                <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Seat Number</div>
-                <div style="font-size: 2.5rem; font-weight: 800; color: var(--primary); margin: 0.2rem 0 0.8rem;">
-                    ${booking.seatNumber}
+                <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Seats</div>
+                <div style="font-size:1.6rem;font-weight:800;color:var(--primary);margin:0.25rem 0 0.8rem;">
+                    ${escapeHtml((b.seatNumbers || []).join(', '))}
                 </div>
-
-                ${isConfirmed ? `
-                    <button onclick="handleCancelBooking(${booking.id})" class="btn btn-danger-outline btn-sm" style="width: 100%; margin-bottom: 0.5rem;">
-                        <i class="fa-solid fa-ban"></i> Cancel Ticket
-                    </button>
-                    <button onclick="window.print()" class="btn btn-secondary btn-sm" style="width: 100%;">
-                        <i class="fa-solid fa-print"></i> Print E-Ticket
-                    </button>
-                ` : `
-                    <div style="font-size: 0.8rem; color: var(--danger); font-weight: 600;">
-                        <i class="fa-solid fa-circle-exclamation"></i> Refund Initiated
-                    </div>
-                `}
+                ${actions}
             </div>
-        </div>
+        </article>
     `;
 }
 
-// ==============================================================================
-// Cancellation Action Handlers
-// ==============================================================================
-function handleCancelBooking(bookingId) {
-    if (!confirm(`Are you sure you want to cancel Ticket #BK-${bookingId}? Your seat will be released and a refund processed.`)) {
-        return;
+async function handleCancelBooking(bookingId, pnr) {
+    if (!confirm(`Cancel reservation ${pnr}? Seats will be released immediately and refund processed.`)) return;
+    try {
+        const res = await apiFetch(`/api/bookings/cancel/${encodeURIComponent(bookingId)}`, { method: 'PUT' });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Cancellation failed');
+        showToast(data.message || 'Booking cancelled', 'success');
+        if (document.getElementById('booking-list')) {
+            loadMyBookings();
+        } else if (document.getElementById('recent-bookings-body')) {
+            initAdminDashboard();
+        }
+    } catch (err) {
+        showToast(err.message, 'error');
     }
-
-    const token = localStorage.getItem('token');
-    fetch(`/api/bookings/cancel/${bookingId}`, {
-        method: 'PUT',
-        headers: { 'Authorization': 'Bearer ' + token }
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                showToast("Ticket cancelled successfully! Seat has been freed.", "success");
-                loadUserBookings(); // Refresh user ticket list
-            } else {
-                showToast(data.message || "Failed to cancel booking", "error");
-            }
-        })
-        .catch(err => {
-            console.error("Cancel error:", err);
-            showToast("Network error while cancelling ticket", "error");
-        });
 }
 
-// ==============================================================================
-// Admin Dashboard: Fleet Operations
-// ==============================================================================
-function loadAdminBuses() {
-    const token = localStorage.getItem('token');
-    fetch('/api/buses', {
-        headers: { 'Authorization': 'Bearer ' + token }
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                const tableBody = document.getElementById('admin-bus-table-body');
-                if (!tableBody) return;
-                tableBody.innerHTML = '';
-
-                const buses = data.data.content || [];
-
-                if (document.getElementById('stat-total-buses')) {
-                    document.getElementById('stat-total-buses').innerText = buses.length;
-                    const totalSeats = buses.reduce((acc, b) => acc + b.totalSeats, 0);
-                    const availSeats = buses.reduce((acc, b) => acc + b.availableSeats, 0);
-                    document.getElementById('stat-total-capacity').innerText = totalSeats;
-                    document.getElementById('stat-available-capacity').innerText = availSeats;
-                }
-
-                buses.forEach(bus => {
-                    const depDate = new Date(bus.departureTime).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                    const arrDate = new Date(bus.arrivalTime).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                    const occupancyRate = Math.round(((bus.totalSeats - bus.availableSeats) / bus.totalSeats) * 100);
-
-                    tableBody.innerHTML += `
-                    <tr>
-                        <td>
-                            <strong>${bus.busNumber}</strong>
-                        </td>
-                        <td>
-                            ${bus.source} &rarr; ${bus.destination}
-                        </td>
-                        <td>${depDate}</td>
-                        <td>${arrDate}</td>
-                        <td>
-                            <div style="font-weight: 700;">$${bus.price.toFixed(2)}</div>
-                        </td>
-                        <td>
-                            <div style="font-size: 0.85rem; font-weight: 600;">${bus.availableSeats} / ${bus.totalSeats} seats left</div>
-                            <div style="width: 100%; height: 6px; background: #e2e8f0; border-radius: 3px; margin-top: 4px; overflow: hidden;">
-                                <div style="width: ${occupancyRate}%; height: 100%; background: ${occupancyRate > 80 ? 'var(--danger)' : 'var(--primary)'};"></div>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-                });
-            }
-        });
+// ---------- Profile Page ----------
+async function initProfilePage() {
+    if (!requireAuth()) return;
+    try {
+        const res = await apiFetch('/api/profile');
+        const data = await res.json();
+        if (data.success && data.data) {
+            document.getElementById('prof-name').value = data.data.name || '';
+            document.getElementById('prof-email').value = data.data.email || '';
+            document.getElementById('prof-phone').value = data.data.phone || '';
+            document.getElementById('prof-role').textContent = data.data.role;
+        }
+    } catch (err) {
+        showToast('Failed to load profile', 'error');
+    }
 }
 
-function initAdminForm() {
-    const depInput = document.getElementById('add-departure-time');
-    const arrInput = document.getElementById('add-arrival-time');
-    if (!depInput || !arrInput) return;
-
-    // Helper to format Date to YYYY-MM-DDTHH:mm for datetime-local
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(8, 0, 0, 0);
-
-    const arrival = new Date(tomorrow);
-    arrival.setHours(16, 0, 0, 0);
-
-    depInput.value = formatLocal(tomorrow);
-    arrInput.value = formatLocal(arrival);
-}
-
-function handleAddBus(event) {
+async function handleProfileUpdate(event) {
     event.preventDefault();
-    const token = localStorage.getItem('token');
-    if (!token) {
-        showToast('Please sign in as an administrator first.', 'error');
-        setTimeout(() => window.location.href = '/admin-login', 1200);
-        return;
+    try {
+        const res = await apiFetch('/api/profile', {
+            method: 'PUT',
+            body: JSON.stringify({
+                name: document.getElementById('prof-name').value.trim(),
+                phone: document.getElementById('prof-phone').value.trim()
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Update failed');
+        showToast('Profile updated!', 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
     }
-
-    const formData = new FormData(event.target);
-    const busData = Object.fromEntries(formData.entries());
-
-    // Strict numerical type casting for DTO validation
-    busData.price = parseFloat(busData.price);
-    busData.totalSeats = parseInt(busData.totalSeats, 10);
-
-    if (isNaN(busData.price) || busData.price <= 0) {
-        showToast('Please enter a valid ticket fare.', 'error');
-        return;
-    }
-    if (isNaN(busData.totalSeats) || busData.totalSeats <= 0) {
-        showToast('Please enter a valid total seating capacity.', 'error');
-        return;
-    }
-
-    fetch('/api/buses', {
-        method: 'POST',
-        headers: {
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(busData)
-    })
-    .then(res => {
-        if (res.status === 401 || res.status === 403) {
-            showToast('Session expired or unauthorized. Please re-login.', 'error');
-            setTimeout(() => {
-                localStorage.removeItem('token');
-                window.location.href = '/admin-login';
-            }, 1200);
-            throw new Error('Unauthorized');
-        }
-        return res.json();
-    })
-    .then(data => {
-        if (data.success) {
-            showToast('🎉 Bus Service Added to Fleet Successfully!', 'success');
-            event.target.reset();
-            initAdminForm();
-            loadAdminBuses();
-        } else {
-            let errorMsg = data.message || 'Failed to add bus service';
-            if (data.data && typeof data.data === 'object') {
-                const validationErrors = Object.values(data.data).join(', ');
-                if (validationErrors) errorMsg += ': ' + validationErrors;
-            }
-            showToast(errorMsg, 'error');
-        }
-    })
-    .catch(err => {
-        if (err.message !== 'Unauthorized') {
-            console.error("Add bus error:", err);
-            showToast('Network error while scheduling bus service.', 'error');
-        }
-    });
 }
 
-// ==============================================================================
-// Toast Notifications
-// ==============================================================================
-function showToast(message, type = 'info') {
-    let toast = document.getElementById('toast');
-    if (!toast) {
-        toast = document.createElement('div');
-        toast.id = 'toast';
-        toast.className = 'toast';
-        document.body.appendChild(toast);
+async function handlePasswordChange(event) {
+    event.preventDefault();
+    try {
+        const res = await apiFetch('/api/profile/password', {
+            method: 'PUT',
+            body: JSON.stringify({
+                currentPassword: document.getElementById('curr-pass').value,
+                newPassword: document.getElementById('new-pass').value
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Failed to change password');
+        event.target.reset();
+        showToast('Password updated successfully', 'success');
+    } catch (err) {
+        showToast(err.message, 'error');
     }
-    const icon = type === 'success' ? '<i class="fa-solid fa-circle-check"></i> ' : (type === 'error' ? '<i class="fa-solid fa-triangle-exclamation"></i> ' : '');
-    toast.innerHTML = icon + message;
-    toast.className = `toast show ${type}`;
-    setTimeout(function () {
-        toast.className = toast.className.replace('show', '');
-    }, 3500);
+}
+
+// ---------- Admin Dashboard & Reports ----------
+async function initAdminDashboard() {
+    if (!requireAuth('ROLE_ADMIN')) return;
+    showAdminIdentity();
+    try {
+        const [repRes, bookRes] = await Promise.all([
+            apiFetch('/api/admin/reports/summary'),
+            apiFetch('/api/bookings?size=12&page=0')
+        ]);
+        const repJson = await repRes.json();
+        const bookJson = await bookRes.json();
+
+        if (repJson.success && repJson.data) {
+            const r = repJson.data;
+            document.getElementById('kpi-revenue').textContent = `$${Number(r.netRevenue || 0).toFixed(2)}`;
+            const revSub = document.getElementById('kpi-revenue-sub');
+            if (revSub) revSub.textContent = `Gross $${Number(r.totalRevenue || 0).toFixed(2)} \u2022 Refunded $${Number(r.totalRefunded || 0).toFixed(2)}`;
+
+            document.getElementById('kpi-bookings').textContent = `${r.confirmedBookings} / ${r.totalBookings}`;
+            const bookSub = document.getElementById('kpi-bookings-sub');
+            if (bookSub) bookSub.textContent = `${r.heldBookings} held \u2022 ${r.cancelledBookings} cancelled`;
+
+            document.getElementById('kpi-occupancy').textContent = `${r.averageOccupancyPercent}%`;
+            const occBar = document.getElementById('kpi-occupancy-bar');
+            if (occBar) occBar.style.width = `${Math.min(100, r.averageOccupancyPercent)}%`;
+
+            document.getElementById('kpi-fleet').textContent = `${r.totalBuses} Buses \u2022 ${r.totalRoutes} Routes`;
+            const usrSub = document.getElementById('kpi-users-sub');
+            if (usrSub) usrSub.textContent = `${r.totalSchedules} schedules \u2022 ${r.totalUsers} users`;
+
+            const topBody = document.getElementById('top-routes-body');
+            if (topBody) {
+                topBody.innerHTML = (r.topRoutes || []).length
+                    ? r.topRoutes.map(tr => `<tr><td><strong>${escapeHtml(tr.route)}</strong></td><td><span class="badge badge-info">${tr.bookingsCount}</span></td><td><strong>$${Number(tr.revenue).toFixed(2)}</strong></td></tr>`).join('')
+                    : '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No confirmed route revenue yet</td></tr>';
+            }
+        }
+
+        const recentBody = document.getElementById('recent-bookings-body');
+        if (recentBody && bookJson.success && bookJson.data) {
+            const list = bookJson.data.content || [];
+            recentBody.innerHTML = list.length
+                ? list.map(b => {
+                    const badgeCls = b.status === 'CONFIRMED' ? 'badge-success' : (b.status === 'CANCELLED' ? 'badge-danger' : 'badge-warning');
+                    const actionBtn = b.status === 'CONFIRMED'
+                        ? `<button type="button" onclick="handleCancelBooking('${escapeHtml(b.id)}', '${escapeHtml(b.pnr)}')" class="btn btn-danger-outline btn-sm" title="Cancel & Refund"><i class="fa-solid fa-ban"></i></button>`
+                        : `<span style="font-size:0.78rem;color:var(--text-muted);">&mdash;</span>`;
+                    return `
+                        <tr>
+                            <td><strong>${escapeHtml(b.pnr)}</strong><div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(b.contactEmail || '-')}</div></td>
+                            <td>${escapeHtml(b.source)} &rarr; ${escapeHtml(b.destination)}</td>
+                            <td>${escapeHtml((b.seatNumbers || []).join(', '))}</td>
+                            <td><span class="badge ${badgeCls}">${escapeHtml(b.status)}</span></td>
+                            <td><strong>$${Number(b.totalAmount || 0).toFixed(2)}</strong></td>
+                            <td>${actionBtn}</td>
+                        </tr>`;
+                }).join('')
+                : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No bookings recorded yet</td></tr>';
+        }
+    } catch (err) {
+        showToast('Failed to load admin analytics', 'error');
+    }
+}
+
+// ---------- Admin CRUD: Buses ----------
+async function loadAdminBuses() {
+    if (!requireAuth('ROLE_ADMIN')) return;
+    showAdminIdentity();
+    const tbody = document.getElementById('admin-buses-body');
+    if (!tbody) return;
+    try {
+        const res = await apiFetch('/api/buses?size=100');
+        const data = await res.json();
+        adminBusesCache = (data.data && data.data.content) || [];
+        const cntEl = document.getElementById('buses-count');
+        if (cntEl) cntEl.textContent = adminBusesCache.length;
+
+        tbody.innerHTML = adminBusesCache.length
+            ? adminBusesCache.map((b, idx) => {
+                const amenities = (b.amenities || []).map(a => `<span class="badge badge-info">${escapeHtml(a)}</span>`).join(' ');
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(b.busNumber)}</strong></td>
+                        <td>${escapeHtml(b.operatorName)}</td>
+                        <td><span class="badge badge-primary">${escapeHtml((b.busType || '').replace(/_/g, ' '))}</span></td>
+                        <td><strong>${b.totalSeats}</strong> seats</td>
+                        <td>${amenities || '-'}</td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" onclick="editAdminBus(${idx})" class="btn btn-secondary btn-sm" title="Edit Bus"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="deleteAdminBus('${escapeHtml(b.id)}')" class="btn btn-danger-outline btn-sm" title="Delete Bus"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('')
+            : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No buses in fleet yet. Add one above.</td></tr>';
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger);">Failed to load buses.</td></tr>';
+    }
+}
+
+function editAdminBus(idx) {
+    const b = adminBusesCache[idx];
+    if (!b) return;
+    document.getElementById('edit-bus-id').value = b.id;
+    document.getElementById('bus-number').value = b.busNumber || '';
+    document.getElementById('bus-operator').value = b.operatorName || '';
+    document.getElementById('bus-type').value = b.busType || 'AC_SLEEPER';
+    document.getElementById('bus-seats').value = b.totalSeats || 40;
+    document.getElementById('bus-amenities').value = (b.amenities || []).join(', ');
+    document.getElementById('bus-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--accent);"></i> Edit Bus (${escapeHtml(b.busNumber)})`;
+    document.getElementById('bus-submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Update Bus`;
+    document.getElementById('bus-cancel-edit-btn').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetBusForm() {
+    document.getElementById('bus-form')?.reset();
+    document.getElementById('edit-bus-id').value = '';
+    document.getElementById('bus-form-title').innerHTML = `<i class="fa-solid fa-circle-plus" style="color:var(--primary);"></i> Register New Bus`;
+    document.getElementById('bus-submit-btn').innerHTML = `<i class="fa-solid fa-plus"></i> Add Bus to Fleet`;
+    document.getElementById('bus-cancel-edit-btn').style.display = 'none';
+}
+
+async function handleSaveBus(event) {
+    event.preventDefault();
+    const f = event.target;
+    const btn = document.getElementById('bus-submit-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    const editId = document.getElementById('edit-bus-id').value.trim();
+    const amenitiesRaw = f.amenities.value.trim();
+    const payload = {
+        busNumber: f.busNumber.value.trim(),
+        operatorName: f.operatorName.value.trim(),
+        busType: f.busType.value,
+        totalSeats: parseInt(f.totalSeats.value, 10),
+        amenities: amenitiesRaw ? amenitiesRaw.split(',').map(s => s.trim()).filter(Boolean) : ['AC', 'Wi-Fi', 'Live GPS']
+    };
+    try {
+        const url = editId ? `/api/buses/${encodeURIComponent(editId)}` : '/api/buses';
+        const method = editId ? 'PUT' : 'POST';
+        const res = await apiFetch(url, { method, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Failed to save bus');
+        resetBusForm();
+        showToast(editId ? 'Bus updated successfully!' : 'Bus added to fleet!', 'success');
+        loadAdminBuses();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = document.getElementById('edit-bus-id').value ? '<i class="fa-solid fa-floppy-disk"></i> Update Bus' : orig;
+    }
+}
+
+async function deleteAdminBus(id) {
+    if (!confirm('Delete this bus from fleet?')) return;
+    const res = await apiFetch(`/api/buses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+        showToast('Bus removed', 'success');
+        loadAdminBuses();
+    }
+}
+
+// ---------- Admin CRUD: Routes ----------
+async function loadAdminRoutes() {
+    if (!requireAuth('ROLE_ADMIN')) return;
+    showAdminIdentity();
+    const tbody = document.getElementById('admin-routes-body');
+    if (!tbody) return;
+    try {
+        const res = await apiFetch('/api/routes?size=100');
+        const data = await res.json();
+        adminRoutesCache = (data.data && data.data.content) || [];
+        const cntEl = document.getElementById('routes-count');
+        if (cntEl) cntEl.textContent = adminRoutesCache.length;
+
+        tbody.innerHTML = adminRoutesCache.length
+            ? adminRoutesCache.map((r, idx) => {
+                const hrs = Math.floor(r.estimatedDurationMinutes / 60);
+                const mins = r.estimatedDurationMinutes % 60;
+                const durLabel = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(r.source)} &rarr; ${escapeHtml(r.destination)}</strong></td>
+                        <td>${r.distanceKm} km</td>
+                        <td><span class="badge badge-info">${durLabel}</span></td>
+                        <td style="font-size:0.84rem;color:var(--text-muted);">${escapeHtml((r.stops || []).join(' \u2192 '))}</td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" onclick="editAdminRoute(${idx})" class="btn btn-secondary btn-sm" title="Edit Route"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="deleteAdminRoute('${escapeHtml(r.id)}')" class="btn btn-danger-outline btn-sm" title="Delete Route"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('')
+            : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No routes configured yet.</td></tr>';
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--danger);">Failed to load routes.</td></tr>';
+    }
+}
+
+function editAdminRoute(idx) {
+    const r = adminRoutesCache[idx];
+    if (!r) return;
+    document.getElementById('edit-route-id').value = r.id;
+    document.getElementById('route-source').value = r.source || '';
+    document.getElementById('route-dest').value = r.destination || '';
+    document.getElementById('route-dist').value = r.distanceKm || 100;
+    document.getElementById('route-dur').value = r.estimatedDurationMinutes || 120;
+    document.getElementById('route-stops').value = (r.stops || []).join(', ');
+    document.getElementById('route-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--accent);"></i> Edit Route (${escapeHtml(r.source)} \u2192 ${escapeHtml(r.destination)})`;
+    document.getElementById('route-submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Update Corridor`;
+    document.getElementById('route-cancel-edit-btn').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetRouteForm() {
+    document.getElementById('route-form')?.reset();
+    document.getElementById('edit-route-id').value = '';
+    document.getElementById('route-form-title').innerHTML = `<i class="fa-solid fa-circle-plus" style="color:var(--primary);"></i> Create New Corridor`;
+    document.getElementById('route-submit-btn').innerHTML = `<i class="fa-solid fa-plus"></i> Save Corridor Route`;
+    document.getElementById('route-cancel-edit-btn').style.display = 'none';
+}
+
+async function handleSaveRoute(event) {
+    event.preventDefault();
+    const f = event.target;
+    const btn = document.getElementById('route-submit-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    const editId = document.getElementById('edit-route-id').value.trim();
+    const stopsRaw = f.stops.value.trim();
+    const payload = {
+        source: f.source.value.trim(),
+        destination: f.destination.value.trim(),
+        distanceKm: parseInt(f.distanceKm.value, 10),
+        estimatedDurationMinutes: parseInt(f.estimatedDurationMinutes.value, 10),
+        stops: stopsRaw ? stopsRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+    };
+    try {
+        const url = editId ? `/api/routes/${encodeURIComponent(editId)}` : '/api/routes';
+        const method = editId ? 'PUT' : 'POST';
+        const res = await apiFetch(url, { method, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Failed to save route');
+        resetRouteForm();
+        showToast(editId ? 'Route updated!' : 'Route created!', 'success');
+        loadAdminRoutes();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = document.getElementById('edit-route-id').value ? '<i class="fa-solid fa-floppy-disk"></i> Update Corridor' : orig;
+    }
+}
+
+async function deleteAdminRoute(id) {
+    if (!confirm('Delete this route?')) return;
+    const res = await apiFetch(`/api/routes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+        showToast('Route deleted', 'success');
+        loadAdminRoutes();
+    }
+}
+
+// ---------- Admin CRUD: Schedules ----------
+function setDefaultScheduleTimes() {
+    const pad = n => String(n).padStart(2, '0');
+    const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const dep = new Date(); dep.setDate(dep.getDate() + 1); dep.setHours(21, 0, 0, 0);
+    const arr = new Date(dep); arr.setHours(arr.getHours() + 8);
+    if (document.getElementById('sched-dep')) document.getElementById('sched-dep').value = fmt(dep);
+    if (document.getElementById('sched-arr')) document.getElementById('sched-arr').value = fmt(arr);
+}
+
+async function initAdminSchedulesPage() {
+    if (!requireAuth('ROLE_ADMIN')) return;
+    showAdminIdentity();
+    setDefaultScheduleTimes();
+
+    const [busRes, routeRes] = await Promise.all([
+        apiFetch('/api/buses?size=100'),
+        apiFetch('/api/routes?size=100')
+    ]);
+    const busJson = await busRes.json();
+    const routeJson = await routeRes.json();
+
+    const busSel = document.getElementById('sched-bus-id');
+    const routeSel = document.getElementById('sched-route-id');
+    if (busSel && busJson.success) {
+        const list = busJson.data.content || [];
+        busSel.innerHTML = list.length
+            ? list.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.busNumber)} (${escapeHtml(b.operatorName)} - ${b.totalSeats} seats)</option>`).join('')
+            : '<option value="">No buses available (create bus first)</option>';
+    }
+    if (routeSel && routeJson.success) {
+        const list = routeJson.data.content || [];
+        routeSel.innerHTML = list.length
+            ? list.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.source)} \u2192 ${escapeHtml(r.destination)} (${r.distanceKm}km)</option>`).join('')
+            : '<option value="">No routes available (create route first)</option>';
+    }
+    loadAdminSchedules();
+}
+
+async function loadAdminSchedules() {
+    const tbody = document.getElementById('admin-schedules-body');
+    if (!tbody) return;
+    try {
+        const res = await apiFetch('/api/schedules?size=100');
+        const data = await res.json();
+        adminSchedulesCache = (data.data && data.data.content) || [];
+        const cntEl = document.getElementById('schedules-count');
+        if (cntEl) cntEl.textContent = adminSchedulesCache.length;
+
+        tbody.innerHTML = adminSchedulesCache.length
+            ? adminSchedulesCache.map((s, idx) => {
+                const booked = Math.max(0, s.totalSeats - s.availableSeats);
+                const pct = s.totalSeats > 0 ? Math.round((booked / s.totalSeats) * 100) : 0;
+                const fillClr = pct > 80 ? 'var(--danger)' : (pct > 40 ? 'var(--warning)' : 'var(--success)');
+                const depStr = new Date(s.departureTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                const arrStr = new Date(s.arrivalTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(s.busNumber)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(s.operatorName)}</div></td>
+                        <td><strong>${escapeHtml(s.source)} &rarr; ${escapeHtml(s.destination)}</strong></td>
+                        <td>${escapeHtml(depStr)} &rarr; ${escapeHtml(arrStr)}</td>
+                        <td><strong>$${Number(s.baseFare).toFixed(2)}</strong></td>
+                        <td>
+                            <div style="font-size:0.82rem;font-weight:700;">${s.availableSeats} / ${s.totalSeats} left (${pct}% full)</div>
+                            <div class="occupancy-bar"><div class="occupancy-fill" style="width:${pct}%;background:${fillClr};"></div></div>
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" onclick="editAdminSchedule(${idx})" class="btn btn-secondary btn-sm" title="Edit Schedule"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="cancelAdminSchedule('${escapeHtml(s.id)}')" class="btn btn-danger-outline btn-sm" title="Cancel Schedule"><i class="fa-solid fa-ban"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('')
+            : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No active schedules published yet.</td></tr>';
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger);">Failed to load schedules.</td></tr>';
+    }
+}
+
+function editAdminSchedule(idx) {
+    const s = adminSchedulesCache[idx];
+    if (!s) return;
+    document.getElementById('edit-sched-id').value = s.id;
+    document.getElementById('sched-bus-id').value = s.busId;
+    document.getElementById('sched-route-id').value = s.routeId;
+    document.getElementById('sched-dep').value = (s.departureTime || '').slice(0, 16);
+    document.getElementById('sched-arr').value = (s.arrivalTime || '').slice(0, 16);
+    document.getElementById('sched-fare').value = s.baseFare;
+    document.getElementById('schedule-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--accent);"></i> Edit Schedule (${escapeHtml(s.busNumber)})`;
+    document.getElementById('sched-submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Update Schedule`;
+    document.getElementById('sched-cancel-edit-btn').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetScheduleForm() {
+    document.getElementById('schedule-form')?.reset();
+    document.getElementById('edit-sched-id').value = '';
+    setDefaultScheduleTimes();
+    document.getElementById('schedule-form-title').innerHTML = `<i class="fa-solid fa-calendar-plus" style="color:var(--primary);"></i> Schedule Departure`;
+    document.getElementById('sched-submit-btn').innerHTML = `<i class="fa-solid fa-calendar-plus"></i> Publish Schedule`;
+    document.getElementById('sched-cancel-edit-btn').style.display = 'none';
+}
+
+async function handleSaveSchedule(event) {
+    event.preventDefault();
+    const f = event.target;
+    const btn = document.getElementById('sched-submit-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    const editId = document.getElementById('edit-sched-id').value.trim();
+    const payload = {
+        busId: f.busId.value,
+        routeId: f.routeId.value,
+        departureTime: f.departureTime.value,
+        arrivalTime: f.arrivalTime.value,
+        baseFare: parseFloat(f.baseFare.value)
+    };
+    try {
+        const url = editId ? `/api/schedules/${encodeURIComponent(editId)}` : '/api/schedules';
+        const method = editId ? 'PUT' : 'POST';
+        const res = await apiFetch(url, { method, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Failed to schedule trip');
+        resetScheduleForm();
+        showToast(editId ? 'Schedule updated!' : 'Schedule published!', 'success');
+        loadAdminSchedules();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = document.getElementById('edit-sched-id').value ? '<i class="fa-solid fa-floppy-disk"></i> Update Schedule' : orig;
+    }
+}
+
+async function cancelAdminSchedule(id) {
+    if (!confirm('Cancel this scheduled departure?')) return;
+    const res = await apiFetch(`/api/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+        showToast('Schedule cancelled', 'success');
+        loadAdminSchedules();
+    }
 }

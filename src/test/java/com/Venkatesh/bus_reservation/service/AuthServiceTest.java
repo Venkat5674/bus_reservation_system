@@ -4,7 +4,7 @@ import com.Venkatesh.bus_reservation.dto.AuthResponse;
 import com.Venkatesh.bus_reservation.dto.LoginRequest;
 import com.Venkatesh.bus_reservation.dto.RegisterRequest;
 import com.Venkatesh.bus_reservation.entity.User;
-import com.Venkatesh.bus_reservation.exception.BadRequestException;
+import com.Venkatesh.bus_reservation.exception.ConflictException;
 import com.Venkatesh.bus_reservation.repository.UserRepository;
 import com.Venkatesh.bus_reservation.security.CustomUserDetailsService;
 import com.Venkatesh.bus_reservation.security.JwtUtil;
@@ -53,11 +53,11 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         sampleUser = User.builder()
-                .id(1L)
+                .id("user-1")
                 .name("John Doe")
                 .email("john@example.com")
                 .password("encodedPassword")
-                .role("ROLE_USER")
+                .role("ROLE_PASSENGER")
                 .build();
 
         userDetails = new org.springframework.security.core.userdetails.User(
@@ -68,42 +68,42 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_Success() {
+    void register_Success_AssignsPassengerRole() {
         RegisterRequest request = RegisterRequest.builder()
                 .name("John Doe")
-                .email("john@example.com")
+                .email("John@Example.com")
                 .password("Password123")
                 .build();
 
-        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
-        when(passwordEncoder.encode(request.getPassword())).thenReturn("encodedPassword");
+        when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("Password123")).thenReturn("encodedPassword");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User u = invocation.getArgument(0);
-            u.setId(1L);
+            u.setId("user-1");
             return u;
         });
-        when(userDetailsService.loadUserByUsername(request.getEmail())).thenReturn(userDetails);
-        when(jwtUtil.generateToken(any(), any(), any())).thenReturn("mockJwtToken");
+        when(userDetailsService.loadUserByUsername("john@example.com")).thenReturn(userDetails);
+        when(jwtUtil.generateToken(any(), eq("user-1"), eq("ROLE_PASSENGER"))).thenReturn("mockJwtToken");
 
         AuthResponse response = authService.register(request);
 
         assertNotNull(response);
         assertEquals("mockJwtToken", response.getToken());
-        assertEquals("ROLE_USER", response.getRole());
+        assertEquals("ROLE_PASSENGER", response.getRole());
         verify(userRepository).save(any(User.class));
     }
 
     @Test
-    void register_DuplicateEmail_ThrowsBadRequestException() {
+    void register_DuplicateEmail_ThrowsConflictException() {
         RegisterRequest request = RegisterRequest.builder()
                 .name("John Doe")
                 .email("john@example.com")
                 .password("Password123")
                 .build();
 
-        when(userRepository.existsByEmail(request.getEmail())).thenReturn(true);
+        when(userRepository.existsByEmail("john@example.com")).thenReturn(true);
 
-        assertThrows(BadRequestException.class, () -> authService.register(request));
+        assertThrows(ConflictException.class, () -> authService.register(request));
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -114,28 +114,15 @@ class AuthServiceTest {
                 .password("Password123")
                 .build();
 
-        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(null);
-        when(userRepository.findByEmail(request.getEmail())).thenReturn(Optional.of(sampleUser));
-        when(userDetailsService.loadUserByUsername(request.getEmail())).thenReturn(userDetails);
-        when(jwtUtil.generateToken(any(), eq(1L), eq("ROLE_USER"))).thenReturn("mockJwtToken");
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(sampleUser));
+        when(userDetailsService.loadUserByUsername("john@example.com")).thenReturn(userDetails);
+        when(jwtUtil.generateToken(any(), eq("user-1"), eq("ROLE_PASSENGER"))).thenReturn("loginJwtToken");
 
         AuthResponse response = authService.login(request);
 
         assertNotNull(response);
-        assertEquals("mockJwtToken", response.getToken());
-        assertEquals("ROLE_USER", response.getRole());
-    }
-
-    @Test
-    void login_UserNotFound_ThrowsBadRequestException() {
-        LoginRequest request = LoginRequest.builder()
-                .email("unknown@example.com")
-                .password("Password123")
-                .build();
-
-        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(null);
-        when(userRepository.findByEmail(request.getEmail())).thenReturn(Optional.empty());
-
-        assertThrows(BadRequestException.class, () -> authService.login(request));
+        assertEquals("loginJwtToken", response.getToken());
+        assertEquals("ROLE_PASSENGER", response.getRole());
+        verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
     }
 }

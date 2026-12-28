@@ -1,77 +1,74 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create Free Account - BusBooker</title>
-    <!-- Google Fonts & FontAwesome -->
+    <title>Register Passenger Account - BusBooker</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
 </head>
-
 <body>
-    <!-- Navbar -->
-    <nav class="navbar">
+    <header class="navbar">
         <div class="nav-container">
-            <a href="/" class="navbar-brand">
-                <i class="fa-solid fa-bus-simple logo-icon"></i> BusBooker
-            </a>
-            <div class="nav-links">
-                <a href="/login" class="btn btn-secondary btn-sm"><i class="fa-solid fa-user"></i> Sign In</a>
-            </div>
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links"></nav>
         </div>
-    </nav>
+    </header>
 
-    <div class="auth-wrapper">
+    <main class="auth-wrapper">
         <div class="auth-card">
-            <div style="text-align: center; margin-bottom: 1.5rem;">
-                <div style="width: 56px; height: 56px; background: #ecfdf5; color: #10b981; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 0.8rem;">
+            <div style="text-align:center;margin-bottom:1.5rem;">
+                <div style="width:54px;height:54px;background:var(--success-light);color:var(--success);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:0.75rem;">
                     <i class="fa-solid fa-user-plus"></i>
                 </div>
-                <h2>Create Account</h2>
-                <p>Join millions of travelers enjoying instant e-tickets and easy cancellation.</p>
+                <h1 style="font-size:1.55rem;font-weight:800;">Create Passenger Account</h1>
+                <p style="color:var(--text-muted);font-size:0.9rem;">Join BusBooker for instant seat locking and downloadable e-tickets.</p>
             </div>
 
-            <div id="error-alert" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 0.8rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-size: 0.9rem;"></div>
+            <div id="error-alert" class="alert-banner alert-error" style="display:none;"></div>
 
             <form onsubmit="handleRegister(event)">
                 <div class="form-group">
-                    <label>Full Name</label>
+                    <label for="name">Full Name</label>
                     <div class="input-with-icon">
                         <i class="fa-solid fa-id-card"></i>
-                        <input type="text" id="name" class="form-control" placeholder="John Doe" required>
+                        <input type="text" id="name" class="form-control" placeholder="Venkatesh P" required>
                     </div>
                 </div>
-
                 <div class="form-group">
-                    <label>Email Address</label>
+                    <label for="email">Email Address</label>
                     <div class="input-with-icon">
                         <i class="fa-solid fa-envelope"></i>
-                        <input type="email" id="email" class="form-control" placeholder="john@example.com" required>
+                        <input type="email" id="email" class="form-control" placeholder="name@example.com" required>
                     </div>
                 </div>
-
-                <div class="form-group" style="margin-bottom: 1.5rem;">
-                    <label>Password (Min. 6 Characters)</label>
+                <div class="form-group">
+                    <label for="phone">Phone Number (Optional)</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-phone"></i>
+                        <input type="tel" id="phone" class="form-control" placeholder="+91 9876543210">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password (Min. 6 Characters)</label>
                     <div class="input-with-icon">
                         <i class="fa-solid fa-lock"></i>
-                        <input type="password" id="password" class="form-control" placeholder="••••••••" minlength="6" required>
+                        <input type="password" id="password" class="form-control" minlength="6" placeholder="Create password" required>
                     </div>
                 </div>
-
-                <button type="submit" class="btn btn-primary" style="width: 100%; height: 48px;">
-                    <i class="fa-solid fa-user-check"></i> Register & Start Traveling
+                <button type="submit" class="btn btn-primary" style="width:100%;height:46px;">
+                    <i class="fa-solid fa-user-check"></i> Register &amp; Continue
                 </button>
             </form>
 
-            <div style="text-align: center; margin-top: 1.8rem; padding-top: 1.2rem; border-top: 1px solid var(--border-color); font-size: 0.92rem; color: var(--text-muted);">
-                Already have an account? <a href="/login" style="color: var(--primary); font-weight: 700; text-decoration: none;">Sign In</a>
+            <div style="text-align:center;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border-color);font-size:0.9rem;color:var(--text-muted);">
+                Already registered? <a href="/login" style="color:var(--primary);font-weight:700;text-decoration:none;">Sign In</a>
             </div>
         </div>
-    </div>
+    </main>
 
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
 </body>
-
 </html>

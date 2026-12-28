@@ -1,224 +1,90 @@
-# Bus Reservation System
+# BusBooker — Cloud Bus Reservation System (Spring Boot + MongoDB Atlas)
 
-A comprehensive, production-ready, cloud-native Bus Reservation System built with Spring Boot, designed for seamless ticket booking and fleet management. This application supports Role-Based Access Control (RBAC) securely managed via JWT authentication, is containerized, and is configured for deployment on Oracle Cloud Infrastructure (OCI) Always Free Compute VMs.
-
-## 🚀 Features
-
--   **User Authentication**: Secure Registration and Login with JWT (JSON Web Tokens).
--   **Role-Based Access Control (RBAC)**:
-    -   **Admin**: Add buses, manage fleet, view all bookings and users.
-    -   **User**: Search buses, view availability, book seats, cancel bookings.
--   **Bus Management**: Create and manage bus schedules, routes, and seat availability.
--   **Search Functionality**: Filter buses by source and destination.
--   **Health & Monitoring**: Spring Boot Actuator endpoints (`/actuator/health`, `/actuator/info`) with private metrics.
--   **Responsive UI**: Built with Thymeleaf, modern CSS, and vanilla JavaScript.
--   **Global Exception Handling**: Structured, standardized JSON API error responses.
--   **Production Ready**: Externalized secrets, graceful shutdown, connection pooling (HikariCP), and multi-arch containerization (AMD64 / ARM64 Ampere A1).
-
-## 🛠️ Tech Stack
-
--   **Backend**: Java 17 / 21 LTS, Spring Boot 3.5.10, Spring Security 6, Spring Data JPA
--   **Database**:
-    -   **Development / Testing**: File-based or in-memory H2
-    -   **Production**: PostgreSQL (Local, Supabase, or OCI Managed PostgreSQL)
--   **Security**: Spring Security, JJWT (HMAC SHA-256), BCrypt
--   **Frontend**: Thymeleaf, HTML5, CSS3, JavaScript
--   **DevOps & Deployment**: Maven Wrapper, Docker, Linux systemd, Nginx reverse proxy, Certbot Let's Encrypt
+A production-ready full-stack Bus Reservation & Fleet Operations platform built with **Java 21 LTS**, **Spring Boot 3.5.10**, **Spring Security 6 (Stateless JWT)**, **MongoDB Atlas**, **OpenPDF**, **Thymeleaf**, **Three.js**, and **Leaflet.js**, tuned for **Render Free Tier (512 MB RAM)**.
 
 ---
 
-## 📋 Prerequisites
+## Core Architecture & Features
 
--   Java 17 or Java 21 LTS installed
--   Maven 3.8+ (or use the included `./mvnw` / `mvnw.cmd` wrapper)
--   Docker (optional)
-
----
-
-## 🔧 Local Development & Testing
-
-1.  **Run All Automated Tests**:
-    ```bash
-    # Linux / macOS
-    ./mvnw clean test
-
-    # Windows
-    .\mvnw.cmd clean test
-    ```
-
-2.  **Package Production Executable JAR**:
-    ```bash
-    # Linux / macOS
-    ./mvnw clean package
-
-    # Windows
-    .\mvnw.cmd clean package
-    ```
-    The runnable fat JAR is created at `target/bus-reservation-0.0.1-SNAPSHOT.jar`.
-
-3.  **Run Locally**:
-    ```bash
-    # Linux / macOS
-    ./mvnw spring-boot:run
-
-    # Windows
-    .\mvnw.cmd spring-boot:run
-    ```
-    Access the UI at `http://localhost:8080/` and health check at `http://localhost:8080/actuator/health`.
+- **Database (MongoDB Atlas):** `users`, `buses`, `routes`, `schedules`, `seat_locks`, `bookings`, `payments` collections with compound unique indexes (`uniq_schedule_seat` preventing double-booking atomically).
+- **5-Minute Seat Hold & Concurrency Defense:** Selecting seats acquires atomic locks in `seat_locks` (`HELD`, 5-minute TTL) swept every 30s by `SeatHoldExpirationJob`. Concurrent hold attempts return HTTP `409 Conflict`.
+- **Two Roles (`ROLE_ADMIN` & `ROLE_PASSENGER`):** Salted BCrypt passwords, HMAC SHA-256 stateless JWTs, and strict IDOR ownership checks on bookings, payments, cancellations, profile updates, and ticket PDFs.
+- **Booking Pipeline:** Search Schedules (with filters & Leaflet route maps) -> 3D Perspective / 2D Seat Map -> 5-Min Seat Hold -> Passenger Details -> Test-Mode Payment (supports simulated decline & retry) -> 3D Interactive Ticket Flip & In-Memory E-Ticket PDF (`OpenPDF`, zero local disk files).
+- **Cancellation & Tiered Refund:** Releases locks immediately so seats become bookable again and restores schedule `availableSeats` (`>=24h`: 100%, `4-24h`: 75%, `<4h`: 50%).
+- **HTTPS Email Notifications:** Uses Java `HttpClient` over HTTPS (`Resend` or `Brevo` API; never SMTP) with a clean `log` dry-run mode when no key is set.
+- **Accessible 3D UI:** Lazy-loaded Three.js 3D coach on Home with automatic WebGL/2D fallback, subtle 3D result card tilt, 3D/2D coach seat deck toggle, 3D ticket flip, and full `prefers-reduced-motion` support.
 
 ---
 
-## 🔌 REST API Summary
+## Local Setup
 
-| Method | Endpoint | Description | Role / Auth |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/actuator/health` | Application & DB Health Check | Public |
-| `POST` | `/api/auth/register` | User Registration | Public |
-| `POST` | `/api/auth/login` | User / Admin Login (Returns JWT) | Public |
-| `GET` | `/api/buses` | Get All Buses (Paginated) | Public |
-| `GET` | `/api/buses/search` | Search Bus by Source & Destination | Public |
-| `POST` | `/api/buses` | Add New Bus Schedule | **ADMIN** |
-| `POST` | `/api/bookings` | Book Seat (`userId`, `busId`, `seatNumber`) | **USER / ADMIN** |
-| `PUT` | `/api/bookings/cancel/{id}` | Cancel Seat Reservation | **USER / ADMIN** |
-| `GET` | `/api/bookings` | Get All Bookings (Paginated) | **USER / ADMIN** |
-| `GET` | `/api/users` | List Users (Paginated) | **ADMIN** |
-| `GET` | `/api/users/{id}` | Get User by ID | **ADMIN** |
-
----
-
-## ☁️ Oracle Cloud Always Free Deployment Guide
-
-### Architecture Overview
-
-```
-[ Internet ]
-     │ (HTTPS :443 / HTTP :80)
-     ▼
-[ OCI Always Free Compute VM (Ubuntu 22.04/24.04 LTS) ]
-     │
-┌────┴───────────────────────────────────────────────────────┐
-│ [ Nginx Reverse Proxy & SSL (Certbot) ]                     │
-│    │                                                        │
-│    ▼ (Private Localhost:8080)                               │
-│ [ Spring Boot Application (systemd: bus-reservation.service)│
-│    │                                                        │
-│    ▼ (Private Localhost:5432)                               │
-│ [ PostgreSQL Database: bus_reservation_db ]                │
-└────────────────────────────────────────────────────────────┘
-```
-
-### Step 1: Create OCI Compute Instance (Always Free Eligible)
-1. In Oracle Cloud Console, navigate to **Compute -> Instances -> Create Instance**.
-2. **Image**: Canonical Ubuntu 22.04 or 24.04 LTS.
-3. **Shape**:
-   - Option A: **VM.Standard.A1.Flex** (Ampere ARM - Always Free up to 4 OCPUs and 24 GB RAM) - Recommended.
-   - Option B: **VM.Standard.E2.1.Micro** (AMD x86_64 - Always Free 1 OCPU, 1 GB RAM).
-4. **Networking**: Assign a public IPv4 address and select an existing VCN / Subnet.
-5. **SSH Keys**: Download the generated private key or paste your public SSH key.
-
-### Step 2: Configure OCI Security List (Ingress Rules)
-Under **Virtual Cloud Networks -> VCN -> Security Lists -> Default Security List**, add Ingress Rules:
-- **SSH**: Source `0.0.0.0/0` (or your IP), Protocol `TCP`, Destination Port `22`
-- **HTTP**: Source `0.0.0.0/0`, Protocol `TCP`, Destination Port `80`
-- **HTTPS**: Source `0.0.0.0/0`, Protocol `TCP`, Destination Port `443`
-*(Do NOT open port 8080 or 5432 to the public internet; keep them bound locally).*
-
-### Step 3: Run Server Setup Script on VM
-Connect via SSH:
-```bash
-ssh -i /path/to/private_key ubuntu@<YOUR_VM_PUBLIC_IP>
-```
-Clone or transfer the repository, then execute:
-```bash
-cd bus_reservation_system-main
-chmod +x deploy/*.sh
-sudo ./deploy/setup-server.sh
-```
-This automatically installs Java 21, PostgreSQL, Nginx, UFW firewall rules, and creates `/opt/bus-reservation/.env.production`.
-
-### Step 4: Deploy Executable JAR
-Copy your packaged JAR from your build machine to the server:
-```bash
-scp -i /path/to/private_key target/bus-reservation-0.0.1-SNAPSHOT.jar ubuntu@<YOUR_VM_PUBLIC_IP>:/tmp/
-```
-On the server, run:
-```bash
-sudo ./deploy/deploy.sh /tmp/bus-reservation-0.0.1-SNAPSHOT.jar
-```
-
-### Step 5: Verify Deployment & Health Check
-Run the automated verification script:
-```bash
-./deploy/health-check.sh <YOUR_VM_PUBLIC_IP> 80
-```
-Run the full API smoke test suite:
-```bash
-./smoke-tests.sh http://<YOUR_VM_PUBLIC_IP>
-```
-
-### Step 6: Enable HTTPS (Let's Encrypt SSL)
-If you have a domain pointed to your VM's public IP:
-```bash
-sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
-```
+1. **Prerequisites:** Java 21 LTS + MongoDB (local MongoDB Community OR free MongoDB Atlas URI).
+2. **Run Automated Tests (uses in-memory pure-Java Mongo wire server — no external DB needed):**
+   ```bash
+   ./mvnw clean test        # Linux / macOS
+   .\mvnw.cmd clean test    # Windows
+   ```
+3. **Run Locally with MongoDB Atlas (or local MongoDB):**
+   ```bash
+   export MONGODB_URI="mongodb+srv://<user>:<password>@<cluster>.mongodb.net/busdb?retryWrites=true&w=majority"
+   ./mvnw spring-boot:run
+   ```
+   Open `http://localhost:8080/`.
 
 ---
 
-## 🔒 Production Environment Variables Checklist
+## MongoDB Atlas Setup (Free M0 Cluster)
 
-Set these in `/opt/bus-reservation/.env.production` (chmod `600`):
-
-| Variable | Description | Example / Default |
-| :--- | :--- | :--- |
-| `SPRING_PROFILES_ACTIVE` | Active Spring profile | `prod` |
-| `PORT` | Internal HTTP listening port | `8080` |
-| `DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/bus_reservation_db?sslmode=prefer` |
-| `DB_USER` | PostgreSQL username | `bus_app_user` |
-| `DB_PASSWORD` | Strong PostgreSQL password | `[Managed Secure Password]` |
-| `JWT_SECRET` | 256-bit Hex JWT Secret Key | `[Generated 64+ char Hex String]` |
-| `JWT_EXPIRATION_MS` | Token expiry in ms | `604800000` (7 days) |
-| `ADMIN_NAME` | Initial seeded Admin display name | `Admin Venkatesh` |
-| `ADMIN_EMAIL` | Admin login email | `admin@yourdomain.com` |
-| `ADMIN_PASSWORD` | Admin initial login password | `[Managed Strong Password]` |
+1. Sign in to [MongoDB Atlas](https://cloud.mongodb.com/) and create a **Free M0 Cluster**.
+2. Go to **Database Access** -> create a database user (username + password, avoid special unencoded chars or URL-encode them).
+3. Go to **Network Access** -> click **Add IP Address** -> select **Allow Access from Anywhere (`0.0.0.0/0`)** so Render's dynamic IPs can connect.
+4. Click **Connect -> Drivers** and copy your connection string, making sure `/busdb` is included before `?`:
+   ```text
+   mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/busdb?retryWrites=true&w=majority
+   ```
 
 ---
 
-## ☁️ Deploying to Render (Free Cloud Deployment)
+## Environment Variables Checklist
 
-You can deploy this application to **[Render.com](https://render.com/)** in two simple ways:
-
-### Option A: 1-Click Render Blueprint (Recommended)
-Because the repository includes `render.yaml`, Render can provision both the Spring Boot Web Service and a Free Managed PostgreSQL Database simultaneously.
-
-1. Push your repository to **GitHub** or **GitLab**.
-2. Log in to [Render Dashboard](https://dashboard.render.com/).
-3. Click **"New +"** &rarr; **"Blueprint"**.
-4. Connect your GitHub repository.
-5. Render reads `render.yaml` and will automatically configure:
-   - **Database**: PostgreSQL instance (`busdb`)
-   - **Web Service**: Dockerized Spring Boot application with `-XX:+UseSerialGC` memory tuning for Render's 512MB RAM tier
-   - **Environment Variables**: Injects DB host, port, credentials, and auto-generates `JWT_SECRET`.
-6. Click **"Apply"**. Render will build and deploy your app with a free `https://<your-app>.onrender.com` public URL with automatic HTTPS!
-
-### Option B: Manual Web Service Deployment on Render
-1. In Render Dashboard, click **"New +"** &rarr; **"Web Service"**.
-2. Connect your Git repository.
-3. Configure the following settings:
-   - **Runtime**: `Docker`
-   - **Instance Type**: `Free`
-   - **Health Check Path**: `/actuator/health`
-4. Under **Environment Variables**, add:
-   - `SPRING_PROFILES_ACTIVE`: `prod` (or leave default to run with file-based H2)
-   - `PORT`: `10000` (Render default)
-   - `JWT_SECRET`: *(A random 64-character hex or string)*
-   - `ADMIN_EMAIL`: `admin@yourdomain.com`
-   - `ADMIN_PASSWORD`: `YourAdminPassword123`
-   - If using PostgreSQL:
-     - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (copied from your Render PostgreSQL instance)
-5. Click **"Create Web Service"**.
+| Variable | Required in Prod | Default / Example | Purpose |
+| :--- | :---: | :--- | :--- |
+| `SPRING_PROFILES_ACTIVE` | Yes | `prod` | Enables production config & probe settings |
+| `PORT` | Render sets it | `10000` (local `8080`) | HTTP listen port |
+| `SERVER_ADDRESS` | Yes | `0.0.0.0` | Bind all container interfaces |
+| `MONGODB_URI` | **Yes** | `mongodb+srv://...` | Online MongoDB Atlas connection string |
+| `JWT_SECRET` | **Yes** | 64+ char random string | HMAC SHA-256 JWT signing key |
+| `ADMIN_EMAIL` | Optional | `vpamudurti@gmail.com` | Initial bootstrap admin email |
+| `ADMIN_PASSWORD` | **Yes** | Strong password | Initial bootstrap admin password |
+| `APP_CORS_ORIGINS` | Recommended | `https://bus-reservation-system-mxoi.onrender.com` | Allowed CORS origins |
+| `EMAIL_PROVIDER` | Optional | `log` (`resend` or `brevo`) | HTTPS email dispatch mode |
+| `EMAIL_API_KEY` | If Resend/Brevo | `re_...` | API key for HTTPS email provider |
+| `EMAIL_FROM` | Optional | `BusBooker <no-reply@busbooker.app>` | Sender address |
 
 ---
 
-## 📄 License
+## Render Deployment Steps
 
-This project is licensed under the MIT License.
+1. Push the updated repository to GitHub (`main` branch).
+2. Open your service (`bus-reservation-system-mxoi`) in **Render Dashboard -> Environment**.
+3. Set **Runtime = Docker**, **Health Check Path = `/actuator/health`**, and add:
+   - `SPRING_PROFILES_ACTIVE` = `prod`
+   - `PORT` = `10000`
+   - `SERVER_ADDRESS` = `0.0.0.0`
+   - `MONGODB_URI` = *(your MongoDB Atlas URI including `/busdb`)*
+   - `JWT_SECRET` = *(strong 64-char secret)*
+   - `ADMIN_EMAIL` = `vpamudurti@gmail.com`
+   - `ADMIN_PASSWORD` = *(your chosen admin password)*
+   - `APP_CORS_ORIGINS` = `https://bus-reservation-system-mxoi.onrender.com`
+4. Click **Manual Deploy -> Clear build cache & deploy** (or push to `main`).
+
+---
+
+## Post-Deploy Verification Checklist
+
+- [ ] `GET https://bus-reservation-system-mxoi.onrender.com/actuator/health` returns `200 {"status":"UP","groups":["liveness","readiness"]}` (confirms MongoDB Atlas connectivity too!).
+- [ ] `GET https://bus-reservation-system-mxoi.onrender.com/` loads the Home page with 3D coach canvas (or 2D mode toggle).
+- [ ] `GET /api/schedules/search` returns the bootstrapped sample routes (Hyderabad->Bangalore, Mumbai->Pune, etc.).
+- [ ] Register a Passenger on `/register` -> select a seat on `/seat-selection` -> verify 5-minute hold timer -> enter passenger details -> process test payment -> flip 3D ticket & download E-Ticket PDF on `/confirmation`.
+- [ ] Cancel the ticket on `/my-bookings` -> verify refund shown and seat returns to Available.
+- [ ] Sign in at `/admin-login` -> verify `/admin-dashboard`, `/admin/buses`, `/admin/routes`, `/admin/schedules` load metrics and CRUD works.

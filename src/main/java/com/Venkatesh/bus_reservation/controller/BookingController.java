@@ -1,66 +1,119 @@
 package com.Venkatesh.bus_reservation.controller;
 
 import com.Venkatesh.bus_reservation.dto.*;
-import com.Venkatesh.bus_reservation.entity.Booking;
-import com.Venkatesh.bus_reservation.entity.Bus;
-import com.Venkatesh.bus_reservation.entity.User;
 import com.Venkatesh.bus_reservation.service.BookingService;
+import com.Venkatesh.bus_reservation.service.ScheduleService;
+import com.Venkatesh.bus_reservation.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/bookings")
 @RequiredArgsConstructor
 public class BookingController {
 
     private final BookingService bookingService;
+    private final ScheduleService scheduleService;
+    private final UserService userService;
 
-    @PostMapping
-    public ResponseEntity<ApiResponse<BookingResponseDTO>> bookSeat(
-            @RequestParam Long userId,
-            @RequestParam Long busId,
-            @RequestParam Integer seatNumber) {
+    @PostMapping({"/api/holds", "/api/bookings/hold"})
+    public ResponseEntity<ApiResponse<BookingResponseDTO>> holdSeats(
+            Authentication authentication,
+            @RequestBody @Valid SeatHoldRequestDTO request) {
+        BookingResponseDTO held = bookingService.holdSeats(authentication.getName(), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.<BookingResponseDTO>builder()
+                .success(true)
+                .message("Seats held for 5 minutes. Complete passenger details and payment before expiry.")
+                .data(held)
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
 
-        Booking booking = bookingService.bookSeat(userId, busId, seatNumber);
-
+    @PutMapping("/api/bookings/{id}/passengers")
+    public ResponseEntity<ApiResponse<BookingResponseDTO>> updatePassengers(
+            Authentication authentication,
+            @PathVariable String id,
+            @RequestBody @Valid PassengerDetailsRequestDTO request) {
+        BookingResponseDTO updated = bookingService.updatePassengerDetails(authentication.getName(), id, request);
         return ResponseEntity.ok(ApiResponse.<BookingResponseDTO>builder()
                 .success(true)
-                .data(mapToDTO(booking))
+                .message("Passenger details saved")
+                .data(updated)
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
-    @PutMapping("/cancel/{id}")
-    public ResponseEntity<ApiResponse<String>> cancelBooking(@PathVariable Long id) {
-        String message = bookingService.cancelBooking(id);
-
-        return ResponseEntity.ok(ApiResponse.<String>builder()
+    // Direct booking endpoint using authenticated principal (IDOR-safe)
+    @PostMapping("/api/bookings")
+    public ResponseEntity<ApiResponse<BookingResponseDTO>> bookSeat(
+            Authentication authentication,
+            @RequestParam String busId,
+            @RequestParam Integer seatNumber) {
+        BookingResponseDTO booking = bookingService.directQuickBook(authentication.getName(), busId, seatNumber);
+        return ResponseEntity.ok(ApiResponse.<BookingResponseDTO>builder()
                 .success(true)
-                .message(message)
+                .message("Seat booked successfully")
+                .data(booking)
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
-    @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<BookingResponseDTO>>> getAllBookings(Pageable pageable) {
-        Page<Booking> bookingPage = bookingService.getAllBookings(pageable); // Need to add this method to Service
-        List<BookingResponseDTO> content = bookingPage.getContent().stream()
-                .map(this::mapToDTO)
-                .toList();
+    @PutMapping("/api/bookings/cancel/{id}")
+    public ResponseEntity<ApiResponse<BookingResponseDTO>> cancelBooking(
+            Authentication authentication,
+            @PathVariable String id) {
+        boolean isAdmin = hasAdminRole(authentication);
+        BookingResponseDTO cancelled = bookingService.cancelBooking(authentication.getName(), isAdmin, id);
+        return ResponseEntity.ok(ApiResponse.<BookingResponseDTO>builder()
+                .success(true)
+                .message("Booking cancelled successfully. Refund amount: $" + cancelled.getRefundAmount())
+                .data(cancelled)
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
 
+    @GetMapping("/api/bookings/my")
+    public ResponseEntity<ApiResponse<List<BookingResponseDTO>>> getMyBookings(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.<List<BookingResponseDTO>>builder()
+                .success(true)
+                .data(bookingService.getMyBookings(authentication.getName()))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    @GetMapping("/api/bookings/{id}")
+    public ResponseEntity<ApiResponse<BookingResponseDTO>> getBookingById(
+            Authentication authentication,
+            @PathVariable String id) {
+        boolean isAdmin = hasAdminRole(authentication);
+        return ResponseEntity.ok(ApiResponse.<BookingResponseDTO>builder()
+                .success(true)
+                .data(bookingService.getBookingForUser(authentication.getName(), isAdmin, id))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    @GetMapping("/api/bookings")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<PageResponse<BookingResponseDTO>>> getAllBookings(Pageable pageable) {
+        Page<BookingResponseDTO> page = bookingService.getAllBookings(pageable);
         PageResponse<BookingResponseDTO> pageResponse = PageResponse.<BookingResponseDTO>builder()
-                .content(content)
-                .pageNumber(bookingPage.getNumber())
-                .pageSize(bookingPage.getSize())
-                .totalElements(bookingPage.getTotalElements())
-                .totalPages(bookingPage.getTotalPages())
-                .last(bookingPage.isLast())
+                .content(page.getContent())
+                .pageNumber(page.getNumber())
+                .pageSize(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
                 .build();
 
         return ResponseEntity.ok(ApiResponse.<PageResponse<BookingResponseDTO>>builder()
@@ -70,61 +123,30 @@ public class BookingController {
                 .build());
     }
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<ApiResponse<List<BookingResponseDTO>>> getUserBookings(@PathVariable Long userId) {
-        List<BookingResponseDTO> bookings = bookingService.getUserBookings(userId).stream()
-                .map(this::mapToDTO)
-                .toList();
-
-        return ResponseEntity.ok(ApiResponse.<List<BookingResponseDTO>>builder()
-                .success(true)
-                .data(bookings)
-                .timestamp(LocalDateTime.now())
-                .build());
-    }
-
-    @GetMapping("/bus/{busId}/booked-seats")
-    public ResponseEntity<ApiResponse<List<Integer>>> getBookedSeatsForBus(@PathVariable Long busId) {
-        List<Integer> bookedSeats = bookingService.getBookedSeatsForBus(busId);
-
+    @GetMapping("/api/bookings/bus/{scheduleId}/booked-seats")
+    public ResponseEntity<ApiResponse<List<Integer>>> getBookedSeatsForBus(
+            @PathVariable String scheduleId,
+            Authentication authentication) {
+        String currentUserId = null;
+        if (authentication != null && authentication.isAuthenticated()) {
+            try {
+                currentUserId = userService.getByEmailOrThrow(authentication.getName()).getId();
+            } catch (Exception ignored) {
+            }
+        }
+        SeatMapResponseDTO seatMap = scheduleService.getSeatMap(scheduleId, currentUserId);
+        List<Integer> unavailable = new ArrayList<>();
+        unavailable.addAll(seatMap.getConfirmedSeats());
+        unavailable.addAll(seatMap.getHeldSeats());
         return ResponseEntity.ok(ApiResponse.<List<Integer>>builder()
                 .success(true)
-                .data(bookedSeats)
+                .data(unavailable)
                 .timestamp(LocalDateTime.now())
                 .build());
     }
 
-    private BookingResponseDTO mapToDTO(Booking booking) {
-
-        User user = booking.getUser();
-        Bus bus = booking.getBus();
-
-        UserResponseDTO userDTO = UserResponseDTO.builder()
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole())
-                .build();
-
-        BusResponseDTO busDTO = BusResponseDTO.builder()
-                .id(bus.getId())
-                .busNumber(bus.getBusNumber())
-                .source(bus.getSource())
-                .destination(bus.getDestination())
-                .departureTime(bus.getDepartureTime())
-                .arrivalTime(bus.getArrivalTime())
-                .totalSeats(bus.getTotalSeats())
-                .availableSeats(bus.getAvailableSeats())
-                .price(bus.getPrice())
-                .build();
-
-        return BookingResponseDTO.builder()
-                .id(booking.getId())
-                .user(userDTO)
-                .bus(busDTO)
-                .seatNumber(booking.getSeatNumber())
-                .bookingTime(booking.getBookingTime())
-                .status(booking.getStatus())
-                .build();
+    private boolean hasAdminRole(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

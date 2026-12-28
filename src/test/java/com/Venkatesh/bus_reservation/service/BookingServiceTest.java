@@ -1,20 +1,26 @@
 package com.Venkatesh.bus_reservation.service;
 
-import com.Venkatesh.bus_reservation.entity.Booking;
-import com.Venkatesh.bus_reservation.entity.Bus;
-import com.Venkatesh.bus_reservation.entity.User;
+import com.Venkatesh.bus_reservation.dto.BookingResponseDTO;
+import com.Venkatesh.bus_reservation.dto.SeatHoldRequestDTO;
+import com.Venkatesh.bus_reservation.entity.*;
 import com.Venkatesh.bus_reservation.exception.BadRequestException;
+import com.Venkatesh.bus_reservation.exception.ConflictException;
 import com.Venkatesh.bus_reservation.repository.BookingRepository;
-import com.Venkatesh.bus_reservation.repository.BusRepository;
-import com.Venkatesh.bus_reservation.repository.UserRepository;
+import com.Venkatesh.bus_reservation.repository.PaymentRepository;
+import com.Venkatesh.bus_reservation.repository.SeatLockRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,116 +30,100 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTest {
 
-    @Mock
-    private BookingRepository bookingRepository;
-
-    @Mock
-    private UserRepository userRepository;
-
-    @Mock
-    private BusRepository busRepository;
+    @Mock private BookingRepository bookingRepository;
+    @Mock private SeatLockRepository seatLockRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private ScheduleService scheduleService;
+    @Mock private UserService userService;
+    @Mock private HttpsEmailService httpsEmailService;
+    @Mock private MongoTemplate mongoTemplate;
 
     @InjectMocks
     private BookingService bookingService;
 
     private User sampleUser;
-    private Bus sampleBus;
+    private Schedule sampleSchedule;
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(bookingService, "holdMinutes", 5);
+        ReflectionTestUtils.setField(bookingService, "taxRate", 0.05);
+
         sampleUser = User.builder()
-                .id(1L)
-                .name("Passenger")
+                .id("u-1")
+                .name("Passenger One")
                 .email("passenger@example.com")
-                .role("ROLE_USER")
+                .role("ROLE_PASSENGER")
                 .build();
 
-        sampleBus = Bus.builder()
-                .id(10L)
-                .busNumber("BUS-101")
-                .source("City A")
-                .destination("City B")
-                .departureTime(LocalDateTime.now().plusDays(1))
-                .arrivalTime(LocalDateTime.now().plusDays(1).plusHours(4))
+        sampleSchedule = Schedule.builder()
+                .id("sched-1")
+                .busId("bus-1")
+                .routeId("route-1")
+                .busNumber("KA-01-BB-9001")
+                .operatorName("Royal Express")
+                .busType("AC_SLEEPER")
+                .source("Hyderabad")
+                .destination("Bangalore")
+                .departureTime(LocalDateTime.now().plusDays(2))
+                .arrivalTime(LocalDateTime.now().plusDays(2).plusHours(8))
                 .totalSeats(40)
                 .availableSeats(40)
-                .price(25.0)
+                .baseFare(25.0)
+                .status("SCHEDULED")
                 .build();
     }
 
     @Test
-    void bookSeat_Success() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
-        when(busRepository.findById(10L)).thenReturn(Optional.of(sampleBus));
-        when(bookingRepository.findByBusIdAndSeatNumberAndStatus(10L, 5, "CONFIRMED")).thenReturn(Optional.empty());
-        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void holdSeats_Success() {
+        when(userService.getByEmailOrThrow("passenger@example.com")).thenReturn(sampleUser);
+        when(scheduleService.findEntityById("sched-1")).thenReturn(sampleSchedule);
+        when(seatLockRepository.save(any(SeatLock.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Booking booking = bookingService.bookSeat(1L, 10L, 5);
+        BookingResponseDTO hold = bookingService.holdSeats("passenger@example.com",
+                SeatHoldRequestDTO.builder().scheduleId("sched-1").seatNumbers(List.of(4, 5)).build());
 
-        assertNotNull(booking);
-        assertEquals(5, booking.getSeatNumber());
-        assertEquals("CONFIRMED", booking.getStatus());
-        assertEquals(39, sampleBus.getAvailableSeats());
-        verify(bookingRepository).save(any(Booking.class));
+        assertNotNull(hold);
+        assertEquals("HELD", hold.getStatus());
+        assertEquals(List.of(4, 5), hold.getSeatNumbers());
+        assertEquals(50.0, hold.getBaseFare());
+        assertEquals(2.5, hold.getTaxAmount());
+        assertEquals(52.5, hold.getTotalAmount());
+        assertNotNull(hold.getHoldExpiresAt());
     }
 
     @Test
-    void bookSeat_InvalidSeatNumber_ThrowsBadRequestException() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
-        when(busRepository.findById(10L)).thenReturn(Optional.of(sampleBus));
+    void holdSeats_InvalidSeatNumber_ThrowsBadRequest() {
+        when(userService.getByEmailOrThrow("passenger@example.com")).thenReturn(sampleUser);
+        when(scheduleService.findEntityById("sched-1")).thenReturn(sampleSchedule);
 
-        assertThrows(BadRequestException.class, () -> bookingService.bookSeat(1L, 10L, 50));
-        assertThrows(BadRequestException.class, () -> bookingService.bookSeat(1L, 10L, 0));
-        assertThrows(BadRequestException.class, () -> bookingService.bookSeat(1L, 10L, null));
+        assertThrows(BadRequestException.class, () -> bookingService.holdSeats("passenger@example.com",
+                SeatHoldRequestDTO.builder().scheduleId("sched-1").seatNumbers(List.of(99)).build()));
     }
 
     @Test
-    void bookSeat_SeatAlreadyBooked_ThrowsBadRequestException() {
-        Booking existing = Booking.builder()
-                .id(99L)
-                .seatNumber(5)
-                .status("CONFIRMED")
-                .build();
+    void holdSeats_DuplicateKeyConflict_RollsBackAndThrowsConflict() {
+        when(userService.getByEmailOrThrow("passenger@example.com")).thenReturn(sampleUser);
+        when(scheduleService.findEntityById("sched-1")).thenReturn(sampleSchedule);
+        when(seatLockRepository.save(any(SeatLock.class)))
+                .thenAnswer(inv -> inv.getArgument(0))
+                .thenThrow(new DuplicateKeyException("Seat locked"));
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
-        when(busRepository.findById(10L)).thenReturn(Optional.of(sampleBus));
-        when(bookingRepository.findByBusIdAndSeatNumberAndStatus(10L, 5, "CONFIRMED")).thenReturn(Optional.of(existing));
-
-        assertThrows(BadRequestException.class, () -> bookingService.bookSeat(1L, 10L, 5));
-        verify(bookingRepository, never()).save(any(Booking.class));
+        assertThrows(ConflictException.class, () -> bookingService.holdSeats("passenger@example.com",
+                SeatHoldRequestDTO.builder().scheduleId("sched-1").seatNumbers(List.of(1, 2)).build()));
+        verify(seatLockRepository, times(1)).delete(any(SeatLock.class));
     }
 
     @Test
-    void cancelBooking_Success() {
-        sampleBus.setAvailableSeats(39);
-        Booking booking = Booking.builder()
-                .id(100L)
-                .bus(sampleBus)
-                .user(sampleUser)
-                .seatNumber(5)
-                .status("CONFIRMED")
-                .build();
+    void cancelBooking_OtherUser_ThrowsAccessDenied() {
+        User other = User.builder().id("u-2").email("other@example.com").build();
+        Booking booking = Booking.builder().id("b-1").userId("u-1").status("CONFIRMED").build();
 
-        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
+        when(userService.getByEmailOrThrow("other@example.com")).thenReturn(other);
+        when(bookingRepository.findById("b-1")).thenReturn(Optional.of(booking));
 
-        String result = bookingService.cancelBooking(100L);
-
-        assertEquals("Booking cancelled successfully", result);
-        assertEquals("CANCELLED", booking.getStatus());
-        assertEquals(40, sampleBus.getAvailableSeats());
-    }
-
-    @Test
-    void cancelBooking_AlreadyCancelled_ThrowsBadRequestException() {
-        Booking booking = Booking.builder()
-                .id(100L)
-                .bus(sampleBus)
-                .seatNumber(5)
-                .status("CANCELLED")
-                .build();
-
-        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
-
-        assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(100L));
+        assertThrows(AccessDeniedException.class,
+                () -> bookingService.cancelBooking("other@example.com", false, "b-1"));
     }
 }

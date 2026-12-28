@@ -1,24 +1,24 @@
 package com.Venkatesh.bus_reservation.dto;
 
-import lombok.*;
-import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-@Getter
-@Setter
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
-@Builder
 public class BusResponseDTO {
-
-    private Long id;
+    private String id;
     private String busNumber;
-    private String source;
-    private String destination;
-    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime departureTime;
-    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime arrivalTime;
+    private String operatorName;
+    private String busType;
     private Integer totalSeats;
-    private Integer availableSeats;
-    private Double price;
+    private List<String> amenities;
+    private boolean active;
+    private LocalDateTime createdAt;
 }

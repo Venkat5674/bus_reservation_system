@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Seats - BusBooker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/3d-effects.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/" class="navbar-brand"><i class="fa-solid fa-bus-simple"></i> BusBooker</a>
+            <nav class="nav-links" id="nav-links" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="checkout-stepper" aria-label="Booking Progress">
+            <span class="step-chip active">1. Select Seats</span>
+            <span class="step-chip">2. Passenger Details</span>
+            <span class="step-chip">3. Test Payment</span>
+            <span class="step-chip">4. E-Ticket Confirmation</span>
+        </div>
+
+        <div id="seat-page-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <h1 id="trip-header-title" style="font-size: 1.65rem; font-weight: 800;">Loading Schedule...</h1>
+                    <p id="trip-header-sub" style="color: var(--text-muted); font-size: 0.92rem;">Fetching real-time seat lock state...</p>
+                </div>
+                <button type="button" id="toggle-perspective-btn" onclick="toggleCoachPerspective()" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-table-cells"></i> Switch to 2D Flat Map
+                </button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 1.75rem; align-items: start;">
+                <!-- Coach Seat Deck -->
+                <div class="card coach-perspective-wrapper">
+                    <div class="coach-container mode-3d" id="coach-container">
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 1rem; border-bottom: 2px dashed #cbd5e1; margin-bottom: 1.25rem;">
+                            <span style="font-size: 0.8rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Front Entry Door</span>
+                            <span style="font-size: 1.35rem; color: var(--text-muted);" title="Driver Cabin"><i class="fa-solid fa-dharmachakra"></i></span>
+                        </div>
+
+                        <div id="seat-grid" class="seat-grid-2x2">
+                            <div style="grid-column: 1 / -1; text-align: center; padding: 2rem;">
+                                <i class="fa-solid fa-spinner fa-spin fa-2x" style="color: var(--primary);"></i>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600;">
+                            <span><span class="badge" style="background:#fff;border:1px solid #94a3b8;">&nbsp;&nbsp;</span> Available</span>
+                            <span><span class="badge" style="background:var(--success);">&nbsp;&nbsp;</span> Selected</span>
+                            <span><span class="badge" style="background:#fef3c7;border:1px solid #f59e0b;">&nbsp;&nbsp;</span> Held (5m)</span>
+                            <span><span class="badge" style="background:#cbd5e1;">&nbsp;&nbsp;</span> Booked</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Sidebar -->
+                <aside class="card">
+                    <h2 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 1rem;">Seat Hold Summary</h2>
+                    <div class="alert-banner alert-info">
+                        <i class="fa-solid fa-clock"></i>
+                        <span>Seats you select are locked exclusively for <strong>5 minutes</strong> while you complete checkout.</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.7rem; font-size: 0.94rem; margin-bottom: 1.5rem;">
+                        <div style="display:flex;justify-content:space-between;"><span>Selected Seats (Max 6)</span><strong id="summary-seats">None</strong></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Base Fare</span><strong id="summary-base">$0.00</strong></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Taxes &amp; Service Fee (5%)</span><strong id="summary-tax">$0.00</strong></div>
+                        <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;color:var(--primary);border-top:1.5px dashed var(--border-color);padding-top:0.75rem;">
+                            <span>Total Payable</span><span id="summary-total">$0.00</span>
+                        </div>
+                    </div>
+
+                    <button type="button" id="hold-proceed-btn" onclick="holdSeatsAndProceed()" class="btn btn-primary" style="width: 100%; height: 48px;" disabled>
+                        <i class="fa-solid fa-lock"></i> Hold Seats &amp; Continue
+                    </button>
+                    <a href="/bus-search" class="btn btn-secondary" style="width: 100%; margin-top: 0.65rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back to Schedules
+                    </a>
+                </aside>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 BusBooker Cloud Reservation System</p>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script src="/js/seat-selection.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', initSeatSelectionPage);</script>
+</body>
+</html>

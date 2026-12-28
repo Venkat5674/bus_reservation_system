@@ -1,18 +1,27 @@
 package com.Venkatesh.bus_reservation.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import com.Venkatesh.bus_reservation.entity.Booking;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface BookingRepository extends JpaRepository<Booking, Long> {
+public interface BookingRepository extends MongoRepository<Booking, String> {
 
-    Optional<Booking> findByBusIdAndSeatNumber(Long busId, Integer seatNumber);
+    Optional<Booking> findByPnr(String pnr);
 
-    Optional<Booking> findByBusIdAndSeatNumberAndStatus(Long busId, Integer seatNumber, String status);
+    List<Booking> findByUserIdOrderByBookingTimeDesc(String userId);
 
-    List<Booking> findByUserId(Long userId);
+    Page<Booking> findByUserIdOrderByBookingTimeDesc(String userId, Pageable pageable);
 
-    List<Booking> findByBusIdAndStatus(Long busId, String status);
+    List<Booking> findByScheduleIdAndStatus(String scheduleId, String status);
+
+    List<Booking> findByStatusAndHoldExpiresAtBefore(String status, LocalDateTime now);
+
+    Page<Booking> findAllByOrderByBookingTimeDesc(Pageable pageable);
+
+    long countByStatus(String status);
 }
