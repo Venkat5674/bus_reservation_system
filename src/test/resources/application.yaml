@@ -1,7 +1,7 @@
 spring:
   data:
     mongodb:
-      auto-index-creation: true
+      auto-index-creation: false
 
 management:
   health:

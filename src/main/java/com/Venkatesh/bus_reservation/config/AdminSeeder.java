@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
@@ -42,6 +43,7 @@ public class AdminSeeder {
     private boolean syncAdminPassword;
 
     @Bean
+    @Order(1)
     public CommandLineRunner seedDatabase(
             UserRepository userRepository,
             BusRepository busRepository,
@@ -52,8 +54,12 @@ public class AdminSeeder {
             ScheduleService scheduleService,
             PasswordEncoder passwordEncoder) {
         return args -> {
-            seedAdminAccount(userRepository, passwordEncoder);
-            seedInitialCatalog(busRepository, routeRepository, scheduleRepository, busService, routeService, scheduleService);
+            try {
+                seedAdminAccount(userRepository, passwordEncoder);
+                seedInitialCatalog(busRepository, routeRepository, scheduleRepository, busService, routeService, scheduleService);
+            } catch (Exception ex) {
+                log.error("Startup seeding skipped because MongoDB is currently unreachable: {}. Check MongoDB Atlas Network Access (allow 0.0.0.0/0).", ex.getMessage());
+            }
         };
     }
 

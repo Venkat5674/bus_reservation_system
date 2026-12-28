@@ -7,7 +7,7 @@ spring:
   data:
     mongodb:
       uri: ${MONGODB_URI:${SPRING_DATA_MONGODB_URI}}
-      auto-index-creation: true
+      auto-index-creation: false
 
 management:
   endpoints:

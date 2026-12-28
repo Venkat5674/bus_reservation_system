@@ -14,7 +14,7 @@ spring:
   data:
     mongodb:
       uri: ${MONGODB_URI:${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/busdb}}
-      auto-index-creation: true
+      auto-index-creation: false
   thymeleaf:
     cache: true
 
